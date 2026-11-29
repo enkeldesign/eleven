@@ -135,6 +135,8 @@ namespace Eleven.Host
                 row.Label.style.unityTextAlign = TextAnchor.MiddleLeft;
                 row.Body.Add(details);
                 row.Element.style.marginBottom = Spacing.S;
+                if (_trace) row.Element.RegisterCallback<NavigationSubmitEvent>(_ =>
+                    Log($"ELEVEN market submit player={quote.PlayerId} ring={row.Focus.style.display.value}"));
                 _marketList.Add(row.Element);
                 _marketButtons.Add(row);
             }
