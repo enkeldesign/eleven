@@ -91,7 +91,7 @@ These are settled for now and become ADRs in the repository. The platform is del
 | Name: ELEVEN | No name or identity that confines it to mobile. |
 | Repository first | ELEVEN is its own repository, alongside webb and ai. The engine spike runs inside it, so evidence, CI, ADRs and useful code survive whichever direction wins. No throwaway pre-repo prototype. |
 | No production environment yet | Deployment to enkel.design/eleven is a later concern. |
-| Decision rights | Erik owns product decisions and player experience. Opus owns implementation and routine architecture within the invariants. Invariants are superseded only by an ADR with evidence and migration consequences, approved by Erik. SOL shapes product, design, acceptance criteria and evaluation. Codex reviews implementation against the issue, invariants and tests; it is a reviewer, not a competing architect. |
+| Decision rights | Erik owns product decisions and player experience. ASTRA in ChatGPT Work owns implementation and routine architecture within the invariants ([ADR-0006](../adr/0006-development-ownership.md)). Invariants are superseded only by an ADR with evidence and migration consequences, approved by Erik. SOL shapes product, design, acceptance criteria and evaluation. Codex reviews implementation against the issue, invariants and tests; it is a reviewer, not a competing architect. |
 | Erik never routinely operates the engine editor | Erik's loop is a playable link on his iPhone or iPad. Editor state is reproducible from code and configuration wherever practical, and GitHub is the source of truth. |
 | Determinism target: same build, every shipped runtime, headless | The maths model is chosen by the spike, not prescribed. |
 | No networking in v1 | Local and online multiplayer stay architecturally credible (principle 5). |
@@ -99,7 +99,7 @@ These are settled for now and become ADRs in the repository. The platform is del
 | Starting match length: two 3-minute halves | A tuning value. |
 | Football metrics layer built early | One instrument for AI evaluation, attributes, balance, exploit detection, quick-sim calibration and later career statistics. |
 | Agents build knobs; Erik turns them | No agent tunes feel on its own judgement. Chosen values get characterisation tests. |
-| Docs: short AGENTS.md, thin CLAUDE.md, ADR folder | Architecture docs follow once there is architecture to describe. |
+| Docs: shared AGENTS.md and ADR folder | Architecture docs follow once there is architecture to describe. |
 
 ## Engine: the Unity 6 hypothesis
 
@@ -231,7 +231,7 @@ Keep the four persistent roles for authority and add **lenses**: short, written 
 | --- | --- | --- | --- |
 | Accessibility | Adopt now | SOL or a fresh agent | Issues touching UI, text, colour, input, remapping or motion |
 | Adversarial architecture review | Adopt now | Codex or a fresh agent, never the ADR's author | ADRs that add or supersede an invariant, and ADR-0001 |
-| Exploit hunting | Adopt when opponents exist | Opus builds the bots; SOL defines the strategies to try | AI, tactics and balance issues |
+| Exploit hunting | Adopt when opponents exist | ASTRA builds the bots; SOL defines the strategies to try | AI, tactics and balance issues |
 | Art direction and Enkel Design consistency | Adopt when visual work starts | SOL; Erik decides | Visual language, tokens, sprites, match presentation |
 | Copy and editorial | Later | Any agent except the writer | Menus, tutorials and career text, once they exist |
 | Interaction and game design | Duplicate | — | Already SOL's role |
@@ -242,9 +242,9 @@ Keep the four persistent roles for authority and add **lenses**: short, written 
 
 **How it runs**
 
-- **Roles belong to agents; lenses are adopted per task.** Persistent responsibilities stay with Erik, Opus, SOL and Codex. The issue names any lenses it needs.
+- **Roles belong to agents; lenses are adopted per task.** Persistent responsibilities stay with Erik, ASTRA, SOL and CODEX. The issue names any lenses it needs.
 - **The repo holds the record.** Each lens is a one-page file in docs/lenses/: purpose, trigger, questions and blocking criteria. Findings go in a PR review comment headed with the lens name, each marked blocking or non-blocking. Decisions move into ADRs, follow-up work into issues, and recurring findings into the lens file or AGENTS.md. No separate role logs.
-- **Lenses advise; owners decide.** Erik decides product, Opus implementation, and SOL acceptance criteria. Conflicting findings go to the owner once; no lens reviews another lens.
+- **Lenses advise; owners decide.** Erik decides product, ASTRA owns implementation, and SOL shapes acceptance criteria. During #80 ASTRA also writes the issues and criteria needed to continue. Conflicting findings go to the owner once; no lens reviews another lens.
 - **Blocking is narrow.** A finding blocks only if it breaks an invariant, an acceptance criterion, a test, or the lens's written blocking criteria. Everything else is non-blocking.
 - **One pass per lens per PR.** A re-check covers blocking findings only.
 - **Default is zero lenses.** Every PR gets Codex review; an issue adds at most two lenses unless Erik asks for more.
@@ -352,7 +352,7 @@ Slice 1 tests whether SWOS/SSC-style football can feel exceptional on glass. It 
 
 ## Initial issue sequence
 
-Issues 0–7 take the repo to an engine decision; issues 8–15 make up Slice 1. Acceptance criteria for each are drafted by SOL before Opus starts.
+The original plan below covers the engine decision and Slice 1. See [roadmap #80](https://github.com/enkeldesign/eleven/issues/80) for the current execution order and owners.
 
 | # | Issue | Done when |
 | --- | --- | --- |

@@ -4,28 +4,24 @@ ELEVEN is a retro-style football game by Enkel Design: touch-first, not mobile-b
 
 ## Status
 
-Slice 1. The engine spike is done and its decisions are accepted:
-- **[ADR-0001](docs/adr/0001-engine-and-platform.md):** Unity 6 hosts the engine-free C# simulation, and the PWA Web build is the channel. Native iOS follows when there is an Apple Developer membership.
-- **[ADR-0002](docs/adr/0002-simulation-maths-model.md):** the `Portable` maths model.
+Unity 6 hosts the engine-free C# simulation using the Portable maths model. The playable channel is the web PWA. See [ADR-0001](docs/adr/0001-engine-and-platform.md) and [ADR-0002](docs/adr/0002-simulation-maths-model.md).
 
-Football work (Slice 1) can start, issue by issue.
-
-**The one-shot run is under way** (#80): from Slice 1's end to a complete offline v1, without device tests. Its rules are in the next section.
+Follow [roadmap #80](https://github.com/enkeldesign/eleven/issues/80) for the active milestone. When resuming, check current `main`, open PRs, their head commits and their owning issues before starting new work.
 
 ## The one-shot run (#80)
 
 From 13 November 2026 Erik asked for ELEVEN to be finished in one continuous run: "One-shot, no device tests, merge on green." [#80](https://github.com/enkeldesign/eleven/issues/80) is the roadmap (M0–M8) and the register of product defaults. While the run lasts, the rules in this section replace the ones they name. Everything else in this file stands, and no invariant changes.
 
 - **Keep going.** Work through #80's milestones in dependency order. Don't wait for a device test, a play session, an approval or an answer.
-- **Opus writes the specs SOL hasn't.** SOL wrote M0's and M1's issues and has handed the rest to Opus (Erik, 13 November). For each later step Opus writes a short issue first, from #80's defaults and the research: what is built, its acceptance criteria as tests, and the starting values. This replaces SOL's part in *Issues first*.
-- **One PR per playable step.** A PR may close several issues when they make one behaviour that is tested together. It stays small enough for Codex to review whole. This replaces *One issue, one branch, one PR*. PRs are made one at a time: each merges before the next starts.
+- **ASTRA owns the next issue.** Use an existing issue when it covers the next dependency. Otherwise ASTRA writes a short issue with observable acceptance criteria, research-informed starting values and test evidence to collect. Link the issue from #80. SOL can contribute design work while ASTRA continues the run.
+- **One PR per playable step.** A PR may close several issues when they make one behaviour that is tested together. It stays small enough for CODEX to review whole. This replaces *One issue, one branch, one PR*. PRs are made one at a time: each merges before the next starts.
 - **Less paperwork.** No design comment before a change, and a PR description that says what changed, what was checked and what is left. Decisions that later work depends on still go in the repo: the docs, an ADR or the issue.
 - **Decide routine detail.** Where an issue or #80 is silent on an implementation or football detail, take the research answer, expose a knob where feel is open, and record the choice and its evidence on the PR. This replaces "ask" in *Issues first* and "surface it to Erik" in *Don't broaden scope* for everything except the stop conditions below.
 - **Product defaults come from #80.** Its register marks each as Erik's decision (E), a research-informed working default (D) or a retained experiment (H). A working default is built behind config, a profile or a switch, and is never reported as approved feel.
-- **Merge on green.** Opus squash-merges a PR when all of these hold at its current head:
+- **Merge on green.** ASTRA squash-merges a PR when all of these hold at its current head:
   - the .NET tests pass;
   - the Unity Web build and the Chromium smoke test pass;
-  - Codex's review is complete with no unresolved blocker or should-fix;
+  - independent CODEX review is complete on that commit with no unresolved blocker or should-fix;
   - the lenses the issue names have been applied.
 
   A red check is fixed and rerun, never merged. This replaces Erik's approval in *Merging* for product defaults recorded in #80.
@@ -39,7 +35,7 @@ From 13 November 2026 Erik asked for ELEVEN to be finished in one continuous run
   Known limits and deferred choices are written down, not waited on.
 - **At each milestone's end:** run the automated regression, the seed-based AI evaluation, the cross-runtime replay, screenshots at phone and tablet sizes and the offline checks, as far as each exists. Then review current `main` as one product and file each finding as its own issue.
 - **The final report** says plainly that v1 was not device-validated and that its feel is not approved.
-- **What doesn't change:** rules are tested first, baselines move in their own commits, Codex reviews every PR, every build shows its build id, and a milestone that passes its automated checks is not Erik's approval of its feel.
+- **What doesn't change:** rules are tested first, baselines move in their own commits, CODEX reviews every PR, every build shows its build id, and a milestone that passes its automated checks is not Erik's approval of its feel.
 
 When the run ends, this section is removed in its own PR and the rules it replaced apply again.
 
@@ -84,10 +80,12 @@ An invariant is superseded only by an ADR that sets out the evidence and migrati
 
 ## Roles and decision rights
 
-- **Erik** owns product decisions, player experience, design and accessibility interpretation, final acceptance, and approves invariant changes.
-- **Opus** is the sole implementation developer and owns implementation and routine architecture within the invariants: code changes, fixes, refactors, implementation branches and PRs.
-- **SOL** shapes product, design, acceptance criteria, issue writing and triage, and evaluation. SOL doesn't implement code, create implementation branches or PRs, or merge unless Erik asks.
-- **Codex** independently reviews implementation against the issue, the invariants and the tests. Codex reviews rather than rewrites: findings go back to Opus unless Erik asks Codex to make a fix. Codex is a reviewer, not a competing architect.
+[ADR-0006](docs/adr/0006-development-ownership.md) records the handoff on 29 November 2026.
+
+- **Erik** owns product decisions, gameplay feel, design and accessibility interpretation, final acceptance and approval of invariant changes.
+- **SOL (Chat)** owns product and design support, research, issue framing, acceptance criteria and evaluation. During #80 ASTRA can write any issue needed to continue.
+- **ASTRA (ChatGPT Work)** owns implementation, routine architecture within the invariants, tests, branches, PRs, review fixes and eligible squash-merges. Sign implementation contributions on GitHub as ASTRA. Record architectural choices that would be expensive to reverse in an ADR.
+- **CODEX (GitHub)** independently reviews each PR against its issue, the invariants and the tests. The implementation author requests review on the current head and addresses findings. A change of signature or an author's own checklist cannot supply independent review.
 
 ## Working rules
 
@@ -97,18 +95,18 @@ An invariant is superseded only by an ADR that sets out the evidence and migrati
 - **Settle what's settled.** When an established ELEVEN rule or pattern already answers a question, apply it and report it. When established football-game research gives a strong starting answer (see *Research first*), that answer is the starting point too. Bring Erik only genuine product decisions, not implementation, detail choices or questions the research answers.
 - **Name the state.** When a spec phrase touches a mechanic with more than one state or timer, the issue or PR says which one it means before implementation.
 - **One problem, one issue.** A distinct problem found mid-work gets its own focused issue rather than reopening a large one.
-- **Validate small.** Run the smallest relevant validation. Maximum two attempts for a failing check, then report. Stop once the requested behaviour is implemented and verified.
+- **Validate small.** Run the smallest relevant validation. Use CI for build and test evidence when the local environment lacks .NET or Unity. Maximum two attempts for a failing check, then report. Stop once the requested behaviour is implemented and verified.
 - **Report concisely:** changed files, exact checks run, unresolved issues.
 - **Mockups show intent.** Names, lengths and counts in them may be worst-case placeholders; ask which parts are literal when unsure. Mockups aren't required: without one, make a common-sense implementation from established ELEVEN patterns, the design system and recognised best practice. A mockup never overrides system consistency, responsive behaviour, accessibility or sound engineering.
 
 ## Review and merge
 
-- **Codex reviews every PR** and marks each finding:
+- **CODEX reviews every PR.** If a new head lacks an independent review, request `@codex review` on the PR. CODEX marks each finding:
   - **blocker** — unsafe to merge or release; breaks an invariant, an acceptance criterion, a test, or a lens's blocking criteria.
-  - **should-fix** — a genuine defect or material risk that normally returns to Opus before merge.
+  - **should-fix** — a genuine defect or material risk that normally returns to ASTRA before merge.
   - **nit** — optional; never blocks.
 - **Lenses.** The issue names any lenses (see `docs/lenses/`). A review lens is applied by an agent that didn't author the work, once per PR; re-checks cover blockers and should-fixes only.
-- **Merging.** Opus may merge a Codex-reviewed, green, noncontroversial PR. Erik's approval is needed for unresolved review findings, product or design decisions that materially change the brief, scope expansion, and anything touching an invariant. Squash-merge.
+- **Merging.** ASTRA may merge a CODEX-reviewed, green, noncontroversial PR. Erik's approval is needed for unresolved review findings, product or design decisions that materially change the brief, scope expansion, and anything touching an invariant. Squash-merge.
 - **Device verification.** Device-facing work isn't finished until Erik (or the reporter) confirms it on a device, not when it merges.
 - **Process changes are announced.** When a change alters how others work — release steps, sources of truth, ownership — say so in its PR and in the owning issue.
 - **Notes live with their issue.** Use the owning issue and PR for implementation notes and device follow-up, never an unrelated umbrella issue.

@@ -10,7 +10,7 @@ Why this matters. Link the brief section or ADR.
 
 ## Acceptance criteria
 
-Drafted by SOL before implementation starts. Codex reviews the PR against these.
+Write observable criteria before implementation. SOL shapes them with the team. During roadmap #80 ASTRA owns any criteria needed to proceed. Independent CODEX review checks the PR against them.
 
 - [ ] …
 
