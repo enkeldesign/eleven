@@ -16,7 +16,7 @@ INV-… (see ADR-0000), or none.
 
 ## Evidence
 
-Tests, measurements, playable link, screenshots.
+ASTRA records the checks run, their results and any remaining limits. Link measurements and the playable build when applicable. Obtain independent CODEX review of the current head and apply the lenses named by the issue.
 
 ## Baseline updates
 
