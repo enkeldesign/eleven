@@ -234,7 +234,7 @@ namespace Eleven.Simulation.Harness
             return at < 0 ? int.MaxValue : at;
         }
 
-        private static readonly string[] PositionCodes = { "GK", "CB", "FB", "DM", "CM", "WM", "AM", "ST" };
+        public static IReadOnlyList<string> PositionCodes { get; } = Array.AsReadOnly(new[] { "GK", "CB", "FB", "DM", "CM", "WM", "AM", "ST" });
 
         private static SquadRow Row(CareerSession s, int id, SquadGroup group, HashSet<int> outs)
         {

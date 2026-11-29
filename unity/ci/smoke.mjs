@@ -538,6 +538,61 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       if (!first) throw new Error('no hub');
       await page.screenshot({ path: `${outDir}/${name}-hub.png` }).catch(() => {});
 
+      // #210: browse without advancing the career. A keyboard selects a position,
+      // the next page exposes another player's terms, and the fee/wage filter also works by touch.
+      const marketButton = /ELEVEN hub shown .* market=(\d+),(\d+)/;
+      const marketState = /ELEVEN market shown pos=(?<position>\d+) budget=(?<budget>\d+) count=(?<count>\d+) start=(?<start>\d+) first=(?<first>-?\d+,-?\d+) id=(?<id>\d+) budgetOn=(?<budgetOn>-?\d+,-?\d+) next=(?<next>-?\d+,-?\d+) back=(?<back>-?\d+,-?\d+) minTarget=(?<minTarget>[\d.]+)/;
+      const marketAfter = async (since) => (await waitForLog(marketState, 10_000, since))?.match.groups;
+      const marketPoint = (pair) => at(...pair.split(',').map(Number));
+      const openMarket = async () => {
+        const since = logs.length;
+        const button = lastLog(marketButton);
+        if (!button) throw new Error('The hub has no Market action');
+        await tap(point(button, 1));
+        const state = await marketAfter(since);
+        if (!state) throw new Error('The transfer market did not open');
+        return state;
+      };
+      const market = await openMarket();
+      check('Market lists other clubs’ goalkeepers with 44 pt controls', market.position === '0' && market.start === '0' && Number(market.count) > 8 && Number(market.minTarget) >= 43.9, JSON.stringify(market));
+      let focused = false;
+      for (let i = 0; i < 12 && !focused; i++) {
+        const since = logs.length;
+        await page.keyboard.press('Tab');
+        focused = !!(await waitForLog(/ELEVEN market position focus index=1 ring=Flex/, 350, since));
+      }
+      check('Keyboard reaches the centre-back filter with a visible ring', focused, 'CB');
+      if (!focused) throw new Error('Centre-back filter did not take keyboard focus');
+      let sinceMarket = logs.length;
+      await page.keyboard.press('Enter');
+      const backs = await marketAfter(sinceMarket);
+      check('Enter lists centre-backs', backs?.position === '1' && Number(backs.count) > 8, JSON.stringify(backs));
+      if (!backs) throw new Error('No centre-backs view');
+      sinceMarket = logs.length;
+      await tap(marketPoint(backs.next));
+      const nextPage = await marketAfter(sinceMarket);
+      check('Next shows the second page of centre-backs', nextPage?.start === '8' && nextPage.id !== backs.id, JSON.stringify(nextPage));
+      if (!nextPage) throw new Error('No second market page');
+      sinceMarket = logs.length;
+      await page.keyboard.press('Enter');
+      const details = await waitForLog(/ELEVEN market details player=(\d+) open=1/, 5_000, sinceMarket);
+      check('A player opens his contract and price details', details?.match[1] === nextPage.id, details?.match[0] ?? 'none');
+      await page.screenshot({ path: `${outDir}/${name}-market.png` });
+      sinceMarket = logs.length;
+      await page.keyboard.press('Escape');
+      const escaped = (await waitForLog(hubPattern, 5_000, sinceMarket))?.match;
+      check('Escape returns to the same career matchday', escaped?.[2] === first[2] && escaped?.[3] === first[3], short(escaped));
+      const reopened = await openMarket();
+      sinceMarket = logs.length;
+      await tap(marketPoint(reopened.budgetOn));
+      const filtered = await marketAfter(sinceMarket);
+      check('Within budget filters this position by touch', filtered?.budget === '1' && filtered.start === '0' && Number(filtered.count) <= Number(reopened.count), JSON.stringify(filtered));
+      if (!filtered) throw new Error('No budget view');
+      sinceMarket = logs.length;
+      await tap(marketPoint(filtered.back));
+      const returned = (await waitForLog(hubPattern, 5_000, sinceMarket))?.match;
+      check('Back leaves the market without playing a fixture', returned?.[2] === first[2] && returned?.[3] === first[3], short(returned));
+
       const fromSimulate = logs.length;
       await tap(point(first, 7));
       const second = (await waitForLog(hubPattern, 10_000, fromSimulate))?.match ?? null;
