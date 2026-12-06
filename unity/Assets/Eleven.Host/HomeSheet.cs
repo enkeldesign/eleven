@@ -120,6 +120,7 @@ namespace Eleven.Host
         }
 
         private Shown _page;
+        private int _lastBackFrame = -1;
 
         public HomeSheet(UiRoot ui, bool trace, IReadOnlyList<Club> clubs, Func<string> build, string kept, Action<string> keep,
             Action<Choice> kickOff, System.Action practise)
@@ -246,10 +247,13 @@ namespace Eleven.Host
             _last.style.display = DisplayStyle.Flex;
         }
 
-        /// <summary>Escape: from any other page back to Home; on Home, nothing.</summary>
+        /// <summary>Back returns from the market to the hub, and from other pages to Home.</summary>
         public void Back()
         {
-            if (!Open) return;
+            // One Escape can deliver both KeyDown and NavigationCancel in the same frame.
+            // Consume the pair once so it cannot also dismiss the hub we just returned to.
+            if (!Open || _lastBackFrame == Time.frameCount) return;
+            _lastBackFrame = Time.frameCount;
             if (_page == Shown.Market) CloseMarket();
             else if (_page != Shown.Home) ShowHome();
         }
