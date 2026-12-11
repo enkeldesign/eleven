@@ -268,6 +268,7 @@ namespace Eleven.Career
         {
             if (gone.Count == 0) return;
             foreach (int id in gone) c.ContractChoices.Remove(id);
+            c.TransferList.ExceptWith(gone);
             c.Squad.RemoveAll(gone.Contains);
             bool inXi = false;
             for (int i = 0; i < Math.Min(PickedEleven, c.Picks.Count); i++) inXi |= gone.Contains(c.Picks[i]);

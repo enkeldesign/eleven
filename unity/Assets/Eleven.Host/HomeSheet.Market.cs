@@ -40,7 +40,13 @@ namespace Eleven.Host
             _marketPage.Content.Add(_marketScroll);
 
             _marketContracts = UiKit.MakeAction(_ui, _theme, ActionRole.Navigation, "Contracts", OpenContracts);
-            _marketScroll.Add(_marketContracts.Element);
+            _marketTransferList = UiKit.MakeAction(_ui, _theme, ActionRole.Navigation, "Transfer list", OpenTransferList);
+            VisualElement clubActions = UiKit.Row(Spacing.S);
+            clubActions.style.flexWrap = Wrap.Wrap;
+            clubActions.Add(_marketContracts.Element);
+            clubActions.Add(_marketTransferList.Element);
+            UiKit.Gaps(clubActions);
+            _marketScroll.Add(clubActions);
             _marketHeading = Heading("Position");
             _marketScroll.Add(_marketHeading);
             _marketPosition = UiKit.MakeSegmented(_ui, _theme, CareerHub.PositionCodes.ToArray(), 0, _ => FilterMarket());
@@ -151,7 +157,7 @@ namespace Eleven.Host
 
         private List<VisualElement> MarketFocusOrder()
         {
-            var order = new List<VisualElement> { _marketContracts.Element };
+            var order = new List<VisualElement> { _marketContracts.Element, _marketTransferList.Element };
             foreach (UiKit.Raised r in _marketPosition.Segments) order.Add(r.Element);
             foreach (UiKit.Raised r in _marketBudget.Segments) order.Add(r.Element);
             foreach (UiKit.Action row in _marketButtons) order.Add(row.Element);
@@ -167,7 +173,7 @@ namespace Eleven.Host
             int id = _marketButtons.Count == 0 ? 0 : _marketRows[_marketIndex].PlayerId;
             float target = MarketFocusOrder().Min(e => Mathf.Min(e.worldBound.width, e.worldBound.height));
             Log(FormattableString.Invariant(
-                $"ELEVEN market shown pos={_marketPosition.Selected} budget={_marketBudget.Selected} count={_marketRows.Count} start={_marketIndex} first={first} id={id} budgetOn={at(_marketBudget.Segments[1])} next={at(_marketNext)} back={at(_marketBack)} minTarget={target:F1} contracts={at(_marketContracts)}"));
+                $"ELEVEN market shown pos={_marketPosition.Selected} budget={_marketBudget.Selected} count={_marketRows.Count} start={_marketIndex} first={first} id={id} budgetOn={at(_marketBudget.Segments[1])} next={at(_marketNext)} back={at(_marketBack)} minTarget={target:F1} contracts={at(_marketContracts)} transferList={at(_marketTransferList)}"));
         }
     }
 }

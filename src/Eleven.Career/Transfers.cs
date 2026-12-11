@@ -107,7 +107,7 @@ namespace Eleven.Career
 
         /// <summary>The fee his club asks: his value, more if it wants him (#201).</summary>
         public static long Asking(World world, Club seller, Player p, TransferRules? rules = null) =>
-            Quote(world, seller, p, seller.Division, false, rules).Asking;
+            Quote(world, seller, p, seller.Division, seller.TransferList.Contains(p.Id), rules).Asking;
 
         /// <summary>The current value and asking fee. A listed footballer is offered at value.</summary>
         public static (long Value, long Asking) Quote(World world, Club seller, Player p, int division, bool listed, TransferRules? rules = null)
@@ -217,8 +217,10 @@ namespace Eleven.Career
                     long bestFee = 0;
                     foreach (Player p in world.Players)
                     {
-                        if (p.ClubId == 0 || p.ClubId == buyer.Id || Out(p.ClubId) || p.Positions.Count == 0 || p.Positions[0] != at) continue;
+                        if (p.ClubId == 0 || p.ClubId == buyer.Id || p.Positions.Count == 0 || p.Positions[0] != at) continue;
                         if (Development.Level(p) < need || !clubs.TryGetValue(p.ClubId, out Club? seller)) continue;
+                        // A managed club can offer named players while retaining control of its other sales.
+                        if (Out(seller.Id) && !seller.TransferList.Contains(p.Id)) continue;
                         bool isListed = listed.Contains(p.Id);
                         if (!isListed && Div(seller) < d) continue;
                         if (Count(seller) - 1 < rules.SquadMinimum || Count(seller, at) - 1 < (at == Position.Goalkeeper ? 2 : 1)) continue;
@@ -259,13 +261,14 @@ namespace Eleven.Career
             return made;
         }
 
-        /// <summary>The players offered at value by clubs above their wage budget, using the division for this window.</summary>
+        /// <summary>The explicit offers and the automatic listings of over-budget clubs, using the division for this window.</summary>
         public static HashSet<int> Listings(World world, IReadOnlyDictionary<int, int>? division = null, ICollection<int>? excluded = null, TransferRules? rules = null)
         {
             rules ??= TransferRules.Reference;
             var listed = new HashSet<int>();
             foreach (Club club in world.Clubs)
             {
+                listed.UnionWith(club.TransferList);
                 if (excluded != null && excluded.Contains(club.Id)) continue;
                 int tier = division != null && division.TryGetValue(club.Id, out int d) ? d : club.Division;
                 if (Finance.WageBill(world, club) <= Finance.WageBudget(world, club, division: tier)) continue;

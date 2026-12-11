@@ -70,6 +70,18 @@ namespace Eleven.Simulation.Tests
         }
 
         [Fact]
+        public void The_hub_keeps_your_sale_visible_below_the_dearest_deals()
+        {
+            CareerSession s = New(0x206);
+            List<Club> others = s.World.Clubs.Where(c => c.Id != s.Club).ToList();
+            s.World.LastTransfers.Add(new Transfer { From = others[0].Id, To = others[1].Id, Fee = 900, LastName = "Big" });
+            s.World.LastTransfers.Add(new Transfer { From = s.Club, To = others[1].Id, Fee = 100, LastName = "Mine" });
+            string line = CareerHub.TransferLine(s, most: 1);
+            Assert.Contains("Big", line);
+            Assert.Contains("Mine", line);
+        }
+
+        [Fact]
         public void The_measurement_trades_in_every_window_money_down_and_footballers_up()
         {
             CareerTransfers.Measurement m = CareerTransfers.Measure(0x203, 3);

@@ -268,7 +268,7 @@ namespace Eleven.Host
             _squadPage.Element.style.display = DisplayStyle.None;
 
             BuildMarketPage();
-            BuildContractsPage();
+            BuildDecisionPage();
             _scrim.Add(_newCareerPage.Element);
             _scrim.Add(_squadPage.Element);
             _squadPage.Body.RegisterCallback<GeometryChangedEvent>(_ => Report());
@@ -375,8 +375,8 @@ namespace Eleven.Host
             _hubFinance.text = CareerHub.FinanceLine(s);
             _hubBoard.text = CareerHub.BoardLine(s);
             string contracts = CareerHub.ContractLine(s);
-            _hubContracts.text = contracts;
-            _hubContracts.style.display = contracts.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _hubContracts.text = (contracts.Length > 0 ? contracts + "\n" : "") + CareerHub.TransferListLine(s);
+            _hubContracts.style.display = DisplayStyle.Flex;
             string transfers = CareerHub.TransferLine(s);
             _hubTransfers.text = transfers;
             _hubTransfers.style.display = transfers.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -575,7 +575,7 @@ namespace Eleven.Host
         private List<VisualElement> CareerFocusOrder()
         {
             var order = new List<VisualElement>();
-            if (_page == Shown.Contracts) return ContractsFocusOrder();
+            if (_page == Shown.Contracts || _page == Shown.TransferList) return DecisionFocusOrder();
             if (_page == Shown.Market) return MarketFocusOrder();
             if (_page == Shown.Squad)
             {
@@ -615,9 +615,9 @@ namespace Eleven.Host
         // Where the shown career page's actions are, and what it says, for the smoke test.
         private void ReportCareer(Func<UiKit.Raised, string> at)
         {
-            if (_page == Shown.Contracts)
+            if (_page == Shown.Contracts || _page == Shown.TransferList)
             {
-                ReportContracts(at);
+                ReportDecisions(at);
                 return;
             }
 

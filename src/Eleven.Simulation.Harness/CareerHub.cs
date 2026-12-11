@@ -367,10 +367,14 @@ namespace Eleven.Simulation.Harness
         public static string TransferLine(CareerSession s, int most = 5)
         {
             string Short(int club) => s.World.Clubs.Find(c => c.Id == club)?.ShortName ?? "?";
-            List<string> made = s.World.LastTransfers.OrderByDescending(t => t.Fee).ThenBy(t => t.PlayerId).Take(most)
+            List<string> made = s.World.LastTransfers.OrderByDescending(t => t.Fee).ThenBy(t => t.PlayerId)
+                .Where((t, rank) => rank < most || t.From == s.Club || t.To == s.Club)
                 .Select(t => FormattableString.Invariant($"{Initial(t.FirstName, t.LastName)}, {Short(t.From)} to {Short(t.To)}, {t.Fee:N0}k")).ToList();
             return made.Count == 0 ? "" : "Transfers: " + string.Join("; ", made) + ".";
         }
+
+        public static string TransferListLine(CareerSession s) =>
+            $"Transfer list: {s.World.Clubs.Single(c => c.Id == s.Club).TransferList.Count}.";
 
         /// <summary>Your club's contracts ending this season (#201), e.g. "Out of contract this season: A. Name, B. Name."; empty when none.</summary>
         public static string ContractLine(CareerSession s)

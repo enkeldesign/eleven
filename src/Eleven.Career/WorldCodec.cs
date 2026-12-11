@@ -16,6 +16,7 @@ namespace Eleven.Career
     {
         public const int Magic = 0x454C5744; // "ELWD"
         public const int FormatVersion = 12;
+        private const byte ListedForSale = 3;
 
         /// <summary>Format 1 (#157), read as format 2 with nobody banned or cautioned.</summary>
         public const int FirstFormat = 1;
@@ -275,7 +276,7 @@ namespace Eleven.Career
             // Format 12: typed club market instructions. Renew and Release carry the
             // originating club and player. Later market instruction kinds can add their own payload.
             int instructions = 0;
-            foreach (Club c in world.Clubs) instructions += c.ContractChoices.Count;
+            foreach (Club c in world.Clubs) instructions += c.ContractChoices.Count + c.TransferList.Count;
             w.WriteInt32(instructions);
             foreach (Club c in world.Clubs)
             {
@@ -284,6 +285,13 @@ namespace Eleven.Career
                     w.WriteByte((byte)choice.Value);
                     w.WriteInt32(c.Id);
                     w.WriteInt32(choice.Key);
+                }
+
+                foreach (int id in c.TransferList)
+                {
+                    w.WriteByte(ListedForSale);
+                    w.WriteInt32(c.Id);
+                    w.WriteInt32(id);
                 }
             }
 
@@ -633,11 +641,20 @@ namespace Eleven.Career
                 int count = Count(r.ReadInt32());
                 for (int i = 0; i < count; i++)
                 {
-                    var choice = (ContractChoice)r.ReadByte();
+                    byte kind = r.ReadByte();
                     int clubId = r.ReadInt32(), playerId = r.ReadInt32();
                     Club? club = world.Clubs.Find(c => c.Id == clubId);
                     Player? player = world.Players.Find(p => p.Id == playerId);
-                    if (choice == ContractChoice.Auto || club == null || player == null || club.ContractChoices.ContainsKey(playerId)
+                    if (club == null || player == null || player.ClubId != club.Id || player.ContractYears < 1)
+                        throw new FormatException("Invalid market instruction owner.");
+                    if (kind == ListedForSale)
+                    {
+                        if (!club.TransferList.Add(playerId)) throw new FormatException("Duplicate transfer listing.");
+                        continue;
+                    }
+
+                    var choice = (ContractChoice)kind;
+                    if (choice == ContractChoice.Auto || club.ContractChoices.ContainsKey(playerId)
                         || !Contracts.SetChoice(club, player, choice)) throw new FormatException("Invalid contract instruction.");
                 }
 
