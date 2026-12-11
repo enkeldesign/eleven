@@ -230,11 +230,17 @@ namespace Eleven.Career
                     world.LastMoves.Add(new ContractMove { PlayerId = p.Id, From = c.Id, To = 0, FirstName = p.FirstName, LastName = p.LastName, RenewalOverBudget = decision.RenewalOverBudget });
                 }
 
+                Transfers.ClearBidsForDepartures(world, gone);
                 c.ContractChoices.Clear();
                 Development.Leave(c, gone);
             }
 
             between?.Invoke();
+            // The pre-season window can use a designation made while the old contract was expiring.
+            // Any designation that was not exercised expires with that contract.
+            foreach (Club club in world.Clubs)
+                foreach (TransferBid bid in club.Shortlist) bid.ReleaseIfFull = 0;
+
 
             // The free agents signed: the clubs by their next division, then reputation, each short
             // squad taking the best it wants and can afford in the position it lacks most.

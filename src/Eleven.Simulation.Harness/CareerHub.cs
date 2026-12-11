@@ -373,8 +373,11 @@ namespace Eleven.Simulation.Harness
             return made.Count == 0 ? "" : "Transfers: " + string.Join("; ", made) + ".";
         }
 
-        public static string TransferListLine(CareerSession s) =>
-            $"Transfer list: {s.World.Clubs.Single(c => c.Id == s.Club).TransferList.Count}.";
+        public static string TransferListLine(CareerSession s)
+        {
+            Club club = s.World.Clubs.Single(c => c.Id == s.Club);
+            return $"Transfer list: {club.TransferList.Count}. Shortlist: {club.Shortlist.Count}.";
+        }
 
         /// <summary>Your club's contracts ending this season (#201), e.g. "Out of contract this season: A. Name, B. Name."; empty when none.</summary>
         public static string ContractLine(CareerSession s)

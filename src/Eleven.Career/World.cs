@@ -32,7 +32,7 @@ namespace Eleven.Career
 
     public sealed class TransferBid
     {
-        public int PlayerId, MaximumFee;
+        public int PlayerId, MaximumFee, ReleaseIfFull;
     }
 
     /// <summary>A club: its identity, division and squad (the ids of its players).</summary>

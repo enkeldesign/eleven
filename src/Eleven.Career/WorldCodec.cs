@@ -16,7 +16,7 @@ namespace Eleven.Career
     {
         public const int Magic = 0x454C5744; // "ELWD"
         public const int FormatVersion = 12;
-        private const byte ListedForSale = 3;
+        private const byte ListedForSale = 3, ShortlistBid = 4;
 
         /// <summary>Format 1 (#157), read as format 2 with nobody banned or cautioned.</summary>
         public const int FirstFormat = 1;
@@ -276,7 +276,7 @@ namespace Eleven.Career
             // Format 12: typed club market instructions. Renew and Release carry the
             // originating club and player. Later market instruction kinds can add their own payload.
             int instructions = 0;
-            foreach (Club c in world.Clubs) instructions += c.ContractChoices.Count + c.TransferList.Count;
+            foreach (Club c in world.Clubs) instructions += c.ContractChoices.Count + c.TransferList.Count + c.Shortlist.Count;
             w.WriteInt32(instructions);
             foreach (Club c in world.Clubs)
             {
@@ -293,6 +293,15 @@ namespace Eleven.Career
                     w.WriteInt32(c.Id);
                     w.WriteInt32(id);
                 }
+                foreach (TransferBid bid in c.Shortlist)
+                {
+                    w.WriteByte(ShortlistBid);
+                    w.WriteInt32(c.Id);
+                    w.WriteInt32(bid.PlayerId);
+                    w.WriteInt32(bid.MaximumFee);
+                    w.WriteInt32(bid.ReleaseIfFull);
+                }
+
             }
 
             w.WriteInt32(world.LastMoves.FindAll(m => m.RenewalOverBudget).Count);
@@ -645,6 +654,15 @@ namespace Eleven.Career
                     int clubId = r.ReadInt32(), playerId = r.ReadInt32();
                     Club? club = world.Clubs.Find(c => c.Id == clubId);
                     Player? player = world.Players.Find(p => p.Id == playerId);
+                    if (kind == ShortlistBid)
+                    {
+                        int maximum = r.ReadInt32(), release = r.ReadInt32();
+                        if (club == null || player == null || club.Shortlist.Exists(b => b.PlayerId == playerId)
+                            || (release != 0 && !world.Players.Exists(p => p.Id == release && p.ClubId == club.Id && p.ContractYears == 1))
+                            || !Transfers.SetBid(club, player, maximum)) throw new FormatException("Invalid shortlist bid.");
+                        club.Shortlist[club.Shortlist.Count - 1].ReleaseIfFull = release;
+                        continue;
+                    }
                     if (club == null || player == null || player.ClubId != club.Id || player.ContractYears < 1)
                         throw new FormatException("Invalid market instruction owner.");
                     if (kind == ListedForSale)

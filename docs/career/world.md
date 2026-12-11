@@ -79,3 +79,5 @@ The world is **wholly fictional** (#80): names are invented from syllable tables
 - the divisions ordered by strength, and keepers clearly keepers;
 - the codec's round trip;
 - ADR 0005's dependency rule.
+
+Format 12 market instruction tag 4 stores the buying club, target, maximum fee in thousands and optional expiring player to release if full (zero means wait). The order of a club’s bid records is its buying priority. Older saves have no bids.
