@@ -64,7 +64,7 @@ Contracts measured the budget, and two things in it were wrong:
 - **The contract line,** when any contract of yours ends this season: "Out of contract this season: A. Name, B. Name."
 - **The season's review** (#194) adds "Released: A. Name. Signed: B. Name."
 
-Choosing whom to renew and sign is M6.12c's. Until then the AI's rule decides for your club too.
+Manage expiring contracts from [Career → Market → Contracts](market.md#expiring-contracts). Auto follows the club’s rule at the turn. A requested renewal that fails the wage check appears beside the player’s name in the review.
 
 ## Saved
 

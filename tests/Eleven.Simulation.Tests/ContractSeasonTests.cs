@@ -34,7 +34,7 @@ namespace Eleven.Simulation.Tests
             // The hub: who's out of contract this season, by id.
             List<Player> ending = s.World.Players.Where(p => p.ClubId == mine.Id && p.ContractYears == 1).OrderBy(p => p.Id).ToList();
             Assert.NotEmpty(ending);
-            Assert.Equal("Out of contract this season: " + string.Join(", ", ending.Select(Short)) + ".", CareerHub.ContractLine(s));
+            Assert.Equal("Out of contract this season: " + string.Join(", ", ending.Select(Short)) + $". {ending.Count} on Auto.", CareerHub.ContractLine(s));
 
             // One of them poor, so he's let go.
             Player poor = ending[0];

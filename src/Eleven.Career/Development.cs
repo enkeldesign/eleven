@@ -267,6 +267,7 @@ namespace Eleven.Career
         internal static void Leave(Club c, HashSet<int> gone)
         {
             if (gone.Count == 0) return;
+            foreach (int id in gone) c.ContractChoices.Remove(id);
             c.Squad.RemoveAll(gone.Contains);
             bool inXi = false;
             for (int i = 0; i < Math.Min(PickedEleven, c.Picks.Count); i++) inXi |= gone.Contains(c.Picks[i]);

@@ -44,6 +44,27 @@ namespace Eleven.Career.Tests
         }
 
         [Fact]
+        public void Preview_is_read_only_and_clearing_an_order_leaves_auto_to_the_new_division()
+        {
+            (World w, _) = New();
+            Rich(w);
+            Club club = w.Clubs.First(c => c.Division == 2);
+            Player veteran = Set(w.Players.First(p => p.ClubId == club.Id), 33, 12, 1);
+            byte[] before = WorldCodec.Encode(w);
+            Contracts.Decision preview = Contracts.Plan(w, club, club.Division, false).Single(d => d.Player == veteran);
+            Assert.True(preview.Renew);
+            Assert.Equal(before, WorldCodec.Encode(w));
+            Assert.False(Contracts.SetChoice(w.Clubs[0], veteran, ContractChoice.Release));
+            Assert.True(Contracts.SetChoice(club, veteran, ContractChoice.Release));
+            Assert.True(Contracts.SetChoice(club, veteran, ContractChoice.Renew));
+            Assert.True(Contracts.SetChoice(club, veteran, ContractChoice.Auto));
+            Assert.Equal(before, WorldCodec.Encode(w));
+            var promoted = Divisions(w);
+            promoted[club.Id] = 1;
+            Assert.Contains(veteran, Contracts.Turn(w, 2, promoted).Released);
+        }
+
+        [Fact]
         public void Manual_releases_free_wages_before_manual_renewals_and_each_order_is_consumed()
         {
             (World w, _) = New();
@@ -371,7 +392,7 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_contracts_free_agents_and_the_turns_moves_and_a_format_9_world_reads_them_by_the_rules()
         {
             (World w, _) = New();
-            Assert.Equal(11, WorldCodec.FormatVersion);
+            Assert.Equal(12, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 9 is format 10 less its section: each footballer's contract and free season, and the turn's moves.

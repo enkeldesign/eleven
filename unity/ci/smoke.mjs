@@ -541,7 +541,7 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       // #210: browse without advancing the career. A keyboard selects a position,
       // the next page exposes another player's terms, and the fee/wage filter also works by touch.
       const marketButton = /ELEVEN hub shown .* market=(\d+),(\d+)/;
-      const marketState = /ELEVEN market shown pos=(?<position>\d+) budget=(?<budget>\d+) count=(?<count>\d+) start=(?<start>\d+) first=(?<first>-?\d+,-?\d+) id=(?<id>\d+) budgetOn=(?<budgetOn>-?\d+,-?\d+) next=(?<next>-?\d+,-?\d+) back=(?<back>-?\d+,-?\d+) minTarget=(?<minTarget>[\d.]+)/;
+      const marketState = /ELEVEN market shown pos=(?<position>\d+) budget=(?<budget>\d+) count=(?<count>\d+) start=(?<start>\d+) first=(?<first>-?\d+,-?\d+) id=(?<id>\d+) budgetOn=(?<budgetOn>-?\d+,-?\d+) next=(?<next>-?\d+,-?\d+) back=(?<back>-?\d+,-?\d+) minTarget=(?<minTarget>[\d.]+) contracts=(?<contracts>-?\d+,-?\d+)/;
       const marketAfter = async (since) => (await waitForLog(marketState, 10_000, since))?.match.groups;
       const marketPoint = (pair) => at(...pair.split(',').map(Number));
       const openMarket = async () => {
@@ -594,6 +594,37 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       await tap(marketPoint(filtered.back));
       const returned = (await waitForLog(hubPattern, 5_000, sinceMarket))?.match;
       check('Back leaves the market without playing a fixture', returned?.[2] === first[2] && returned?.[3] === first[3], short(returned));
+
+      // Set an instruction by touch, then change it with the keyboard. An occasional
+      // newly generated squad has no expiring deals, in which case its Back still works.
+      const contractMarket = await openMarket();
+      const contractStart = logs.length;
+      await tap(marketPoint(contractMarket.contracts));
+      const contracts = (await waitForLog(/ELEVEN contracts shown count=(\d+) renew=(-?\d+,-?\d+) back=(-?\d+,-?\d+) minTarget=([\d.]+)/, 5000, contractStart))?.match;
+      if (!contracts) throw new Error('Contracts did not open');
+      check('Contracts has 44 pt targets', Number(contracts[4]) >= 43.9, short(contracts));
+      if (Number(contracts[1]) > 0) {
+        const touched = logs.length;
+        await tap(marketPoint(contracts[2]));
+        const renew = (await waitForLog(/ELEVEN contract player=(\d+) choice=Renew/, 5000, touched))?.match;
+        check('Touch schedules a renewal', !!renew, short(renew));
+        if (!renew) throw new Error('Renew did not select the player');
+        const tabbed = logs.length;
+        await page.keyboard.press('Tab');
+        const ring = await waitForLog(new RegExp('ELEVEN contract focus player=' + renew[1] + ' option=Release ring=Flex'), 5000, tabbed);
+        check('Tab shows focus on Release for the same player', !!ring, short(ring?.match));
+        await page.keyboard.press('Enter');
+        const release = await waitForLog(new RegExp('ELEVEN contract player=' + renew[1] + ' choice=Release'), 5000, tabbed);
+        check('Keyboard changes the same decision to Release', !!release, short(release?.match));
+      }
+      const closingContracts = logs.length;
+      await page.keyboard.press('Escape');
+      const afterContracts = await marketAfter(closingContracts);
+      if (!afterContracts) throw new Error('Escape did not return to the market');
+      const closingMarket = logs.length;
+      await tap(marketPoint(afterContracts.back));
+      const sameDay = (await waitForLog(hubPattern, 5000, closingMarket))?.match;
+      check('Contract decisions return to the same matchday', sameDay?.[2] === first[2] && sameDay?.[3] === first[3], short(sameDay));
 
       const fromSimulate = logs.length;
       await tap(point(first, 7));

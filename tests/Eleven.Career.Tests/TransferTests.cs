@@ -124,6 +124,8 @@ namespace Eleven.Career.Tests
             Poor(w, buyer);
             NoOtherBacks(w, buyer);
             Player star = Set(SquadOf(w, seller).First(p => p.Positions[0] == Position.CentreBack), 20);
+            star.ContractYears = 1;
+            Assert.True(Contracts.SetChoice(seller, star, ContractChoice.Release));
             long fee = Transfers.Asking(w, seller, star);
             long buyerBefore = buyer.Balance, sellerBefore = seller.Balance;
 
@@ -133,6 +135,8 @@ namespace Eleven.Career.Tests
             Assert.Equal((buyer.Id, Finance.Wage(star, buyer.Division), Contracts.RenewYears(star.Age)), (star.ClubId, star.Wage, star.ContractYears));
             Assert.Equal((buyerBefore - fee, sellerBefore + fee), (buyer.Balance, seller.Balance));
             Assert.Equal((-fee, fee), (buyer.Season[LedgerLine.Transfers], seller.Season[LedgerLine.Transfers]));
+            Assert.Empty(seller.ContractChoices);
+            Assert.Empty(buyer.ContractChoices);
             Assert.Contains(star.Id, buyer.Squad);
             Assert.DoesNotContain(star.Id, seller.Squad);
             Assert.Equal(made, w.LastTransfers);
@@ -254,14 +258,14 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_the_transfers_line_and_the_windows_transfers_and_a_format_10_world_reads_with_none()
         {
             (World w, _) = New();
-            Assert.Equal(11, WorldCodec.FormatVersion);
+            Assert.Equal(12, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 10 is format 11 less its section: each club's two transfers lines, then the window's transfers.
             var ten = new CanonicalWriter(plain.Length);
             ten.WriteBytes(plain[..4]);
             ten.WriteInt32(10);
-            ten.WriteBytes(plain[8..^Formats.Transfers(w)]);
+            ten.WriteBytes(plain[8..^Formats.From11(w)]);
             World old = WorldCodec.Decode(ten.ToArray());
             Assert.All(old.Clubs, c => Assert.Equal((0L, 0L), (c.Season[LedgerLine.Transfers], c.LastSeason[LedgerLine.Transfers])));
             Assert.Empty(old.LastTransfers);
