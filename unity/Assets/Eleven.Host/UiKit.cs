@@ -102,11 +102,20 @@ namespace Eleven.Host
         public static void Interactive(UiRoot ui, Raised r, System.Action activate)
         {
             r.Element.pickingMode = PickingMode.Position;
-            r.Element.RegisterCallback<PointerDownEvent>(_ => SetPressed(r, true));
+            r.Element.RegisterCallback<PointerDownEvent>(_ =>
+            {
+                if (r.Focus != null) r.Focus.style.display = DisplayStyle.None;
+                SetPressed(r, true);
+            });
             r.Element.RegisterCallback<PointerUpEvent>(_ => SetPressed(r, false));
             r.Element.RegisterCallback<PointerLeaveEvent>(_ => SetPressed(r, false));
             r.Element.RegisterCallback<ClickEvent>(_ => activate());
-            r.Element.RegisterCallback<NavigationSubmitEvent>(_ => activate());
+            r.Element.RegisterCallback<NavigationSubmitEvent>(_ =>
+            {
+                // A touch can put focus here before a keyboard activates the same control.
+                if (r.Focus != null) r.Focus.style.display = DisplayStyle.Flex;
+                activate();
+            });
             if (r.Focus == null) return;
             r.Element.RegisterCallback<FocusInEvent>(_ => r.Focus.style.display = ui.KeyboardFocus ? DisplayStyle.Flex : DisplayStyle.None);
             r.Element.RegisterCallback<NavigationMoveEvent>(_ => r.Focus.style.display = DisplayStyle.Flex);

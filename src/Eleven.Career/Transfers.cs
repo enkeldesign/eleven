@@ -106,11 +106,17 @@ namespace Eleven.Career
         }
 
         /// <summary>The fee his club asks: his value, more if it wants him (#201).</summary>
-        public static long Asking(World world, Club seller, Player p, TransferRules? rules = null)
+        public static long Asking(World world, Club seller, Player p, TransferRules? rules = null) =>
+            Quote(world, seller, p, seller.Division, false, rules).Asking;
+
+        /// <summary>The current value and asking fee. A listed footballer is offered at value.</summary>
+        public static (long Value, long Asking) Quote(World world, Club seller, Player p, int division, bool listed, TransferRules? rules = null)
         {
             rules ??= TransferRules.Reference;
-            long value = Value(p, seller.Division, rules);
-            return Contracts.Wanted(world, seller, p, seller.Division) ? (long)Math.Round(value * rules.WantedMarkup) : value;
+            long value = Value(p, division, rules);
+            long fee = !listed && Contracts.Wanted(world, seller, p, division)
+                ? (long)Math.Round(value * rules.WantedMarkup) : value;
+            return (value, fee);
         }
 
         /// <summary>A club's XI by level: its best keeper and its best at each place of its shape, 4-4-2, short places filled by its best left.</summary>
@@ -170,16 +176,7 @@ namespace Eleven.Career
             foreach (Club c in world.Clubs) clubs[c.Id] = c;
             int Count(Club c, Position? at = null) => world.Players.FindAll(p => p.ClubId == c.Id && (at == null || (p.Positions.Count > 0 && p.Positions[0] == at))).Count;
 
-            // The over-budget list their highest-paid outside their XI.
-            var listed = new HashSet<int>();
-            foreach (Club c in world.Clubs)
-            {
-                if (Out(c.Id) || Finance.WageBill(world, c) <= Finance.WageBudget(world, c, division: Div(c))) continue;
-                List<Player> xi = Eleven(world, c);
-                List<Player> outside = world.Players.FindAll(p => p.ClubId == c.Id && !xi.Contains(p));
-                outside.Sort((a, b) => a.Wage != b.Wage ? b.Wage.CompareTo(a.Wage) : a.Id.CompareTo(b.Id));
-                for (int i = 0; i < Math.Min(rules.Listed, outside.Count); i++) listed.Add(outside[i].Id);
-            }
+            HashSet<int> listed = Listings(world, division, excluded, rules);
 
             // The buyers: by division, then reputation.
             var order = new List<Club>(world.Clubs);
@@ -225,7 +222,7 @@ namespace Eleven.Career
                         bool isListed = listed.Contains(p.Id);
                         if (!isListed && Div(seller) < d) continue;
                         if (Count(seller) - 1 < rules.SquadMinimum || Count(seller, at) - 1 < (at == Position.Goalkeeper ? 2 : 1)) continue;
-                        long fee = isListed ? Value(p, Div(seller), rules) : AskingAt(world, seller, p, Div(seller), rules);
+                        long fee = Quote(world, seller, p, Div(seller), isListed, rules).Asking;
                         if (fee > purse || bill + Finance.Wage(p, d) > budget) continue;
                         double score = Development.Level(p) - rules.LevelsPerK * fee, bestScore = best == null ? 0 : Development.Level(best) - rules.LevelsPerK * bestFee;
                         if (best == null || score > bestScore || (score == bestScore && (fee < bestFee || (fee == bestFee && p.Id < best.Id))))
@@ -262,11 +259,23 @@ namespace Eleven.Career
             return made;
         }
 
-        // The fee asked at the seller's division for the window.
-        private static long AskingAt(World world, Club seller, Player p, int division, TransferRules rules)
+        /// <summary>The players offered at value by clubs above their wage budget, using the division for this window.</summary>
+        public static HashSet<int> Listings(World world, IReadOnlyDictionary<int, int>? division = null, ICollection<int>? excluded = null, TransferRules? rules = null)
         {
-            long value = Value(p, division, rules);
-            return Contracts.Wanted(world, seller, p, division) ? (long)Math.Round(value * rules.WantedMarkup) : value;
+            rules ??= TransferRules.Reference;
+            var listed = new HashSet<int>();
+            foreach (Club club in world.Clubs)
+            {
+                if (excluded != null && excluded.Contains(club.Id)) continue;
+                int tier = division != null && division.TryGetValue(club.Id, out int d) ? d : club.Division;
+                if (Finance.WageBill(world, club) <= Finance.WageBudget(world, club, division: tier)) continue;
+                List<Player> xi = Eleven(world, club);
+                List<Player> outside = world.Players.FindAll(p => p.ClubId == club.Id && !xi.Contains(p));
+                outside.Sort((a, b) => a.Wage != b.Wage ? b.Wage.CompareTo(a.Wage) : a.Id.CompareTo(b.Id));
+                for (int i = 0; i < Math.Min(rules.Listed, outside.Count); i++) listed.Add(outside[i].Id);
+            }
+
+            return listed;
         }
 
         private static int Best(Player a, Player b)

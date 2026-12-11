@@ -40,6 +40,7 @@ The actions:
 | **Next season** | The season is over | Rolls over (#164) |
 | **Save** | Always | Saves into the career's slot at once (#171) |
 | **Squad** | Always | Your squad: pick your XI and bench ([squads.md](squads.md#your-squad)) |
+| **Market** | Always | Browse other clubs’ players by position, inspect asking prices and filter by your budget ([transfer market](market.md)) |
 | **Training** | Always | Cycles your club's training: Auto, Light, Normal, Hard (#196) |
 | **Home** | Always | Back to Home; Career's slots return here |
 

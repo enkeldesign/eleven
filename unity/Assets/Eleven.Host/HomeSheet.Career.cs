@@ -227,11 +227,13 @@ namespace Eleven.Host
             _hubSave = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Save", HubSave);
             _hubSimulate = UiKit.MakeAction(_ui, _theme, ActionRole.Supporting, "Simulate", HubSimulate);
             _hubSquad = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Squad", ShowSquad);
+            _hubMarket = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Transfer market", OpenMarket, "Market");
             _hubTrain = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Training", HubTraining);
             _hubPrimary = UiKit.MakeAction(_ui, _theme, ActionRole.Primary, "Play", HubPrimary);
             _hubPage.Actions.Add(_hubHome.Element);
             _hubPage.Actions.Add(_hubSave.Element);
             _hubPage.Actions.Add(_hubSquad.Element);
+            _hubPage.Actions.Add(_hubMarket.Element);
             _hubPage.Actions.Add(_hubTrain.Element);
             _hubPage.Actions.Add(_hubSimulate.Element);
             _hubPage.Actions.Add(_hubPrimary.Element);
@@ -265,6 +267,7 @@ namespace Eleven.Host
             UiKit.Gaps(_squadPage.Actions);
             _squadPage.Element.style.display = DisplayStyle.None;
 
+            BuildMarketPage();
             _scrim.Add(_newCareerPage.Element);
             _scrim.Add(_squadPage.Element);
             _squadPage.Body.RegisterCallback<GeometryChangedEvent>(_ => Report());
@@ -571,6 +574,7 @@ namespace Eleven.Host
         private List<VisualElement> CareerFocusOrder()
         {
             var order = new List<VisualElement>();
+            if (_page == Shown.Market) return MarketFocusOrder();
             if (_page == Shown.Squad)
             {
                 foreach ((int Player, UiKit.Action Row) entry in _squadRows) order.Add(entry.Row.Element);
@@ -599,6 +603,7 @@ namespace Eleven.Host
             order.Add(_hubHome.Element);
             order.Add(_hubSave.Element);
             order.Add(_hubSquad.Element);
+            order.Add(_hubMarket.Element);
             order.Add(_hubTrain.Element);
             if (_hubSimulate.Element.resolvedStyle.display != DisplayStyle.None) order.Add(_hubSimulate.Element);
             order.Add(_hubPrimary.Element);
@@ -608,6 +613,11 @@ namespace Eleven.Host
         // Where the shown career page's actions are, and what it says, for the smoke test.
         private void ReportCareer(Func<UiKit.Raised, string> at)
         {
+            if (_page == Shown.Market)
+            {
+                ReportMarket(at);
+                return;
+            }
             if (_page == Shown.NewCareer)
             {
                 Log(FormattableString.Invariant($"ELEVEN home shown page=newcareer clubs={_careerClubs.Count} club={_careerClub} role={_careerRole} start={at(_careerStart)}"));
@@ -635,7 +645,7 @@ namespace Eleven.Host
             if (s == null) return;
             int played = s.Table().Find(r => r.Club == s.Club)?.Played ?? 0;
             Log(FormattableString.Invariant(
-                $"ELEVEN hub shown via={_via} season={s.Season.Number} matchday={s.Season.Matchday + 1} played={played} action={CareerHub.Action(s)} primary={at(_hubPrimary)} simulate={at(_hubSimulate)} home={at(_hubHome)} save={at(_hubSave)} squad={at(_hubSquad)}"));
+                $"ELEVEN hub shown via={_via} season={s.Season.Number} matchday={s.Season.Matchday + 1} played={played} action={CareerHub.Action(s)} primary={at(_hubPrimary)} simulate={at(_hubSimulate)} home={at(_hubHome)} save={at(_hubSave)} squad={at(_hubSquad)} market={at(_hubMarket)}"));
         }
     }
 }

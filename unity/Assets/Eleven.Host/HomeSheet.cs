@@ -116,9 +116,11 @@ namespace Eleven.Host
             Hub,
             Slots,
             Squad,
+            Market,
         }
 
         private Shown _page;
+        private int _lastBackFrame = -1;
 
         public HomeSheet(UiRoot ui, bool trace, IReadOnlyList<Club> clubs, Func<string> build, string kept, Action<string> keep,
             Action<Choice> kickOff, System.Action practise)
@@ -245,17 +247,22 @@ namespace Eleven.Host
             _last.style.display = DisplayStyle.Flex;
         }
 
-        /// <summary>Escape: from any other page back to Home; on Home, nothing.</summary>
+        /// <summary>Back returns from the market to the hub, and from other pages to Home.</summary>
         public void Back()
         {
-            if (Open && _page != Shown.Home) ShowHome();
+            // One Escape can deliver both KeyDown and NavigationCancel in the same frame.
+            // Consume the pair once so it cannot also dismiss the hub we just returned to.
+            if (!Open || _lastBackFrame == Time.frameCount) return;
+            _lastBackFrame = Time.frameCount;
+            if (_page == Shown.Market) CloseMarket();
+            else if (_page != Shown.Home) ShowHome();
         }
 
         /// <summary>The shown page's controls in order, for Tab.</summary>
         public List<VisualElement> FocusOrder()
         {
             var order = new List<VisualElement>();
-            if (_page == Shown.NewCareer || _page == Shown.Hub || _page == Shown.Slots || _page == Shown.Squad) return CareerFocusOrder();
+            if (_page != Shown.Home && _page != Shown.Quick) return CareerFocusOrder();
             if (_page == Shown.Home)
             {
                 order.Add(_practice.Element);
@@ -301,6 +308,7 @@ namespace Eleven.Host
             _hubPage.Element.style.display = page == Shown.Hub ? DisplayStyle.Flex : DisplayStyle.None;
             _slotsPage.Element.style.display = page == Shown.Slots ? DisplayStyle.Flex : DisplayStyle.None;
             _squadPage.Element.style.display = page == Shown.Squad ? DisplayStyle.Flex : DisplayStyle.None;
+            _marketPage.Element.style.display = page == Shown.Market ? DisplayStyle.Flex : DisplayStyle.None;
             _reported = false;
 
             // Said once laid out: a page already shown may have changed its size (the hub after a
@@ -460,7 +468,16 @@ namespace Eleven.Host
         private void Report()
         {
             if (!Open || _reported) return;
-            UiKit.Surface page = _page == Shown.Quick ? _quickPage : _page == Shown.NewCareer ? _newCareerPage : _page == Shown.Hub ? _hubPage : _page == Shown.Slots ? _slotsPage : _page == Shown.Squad ? _squadPage : _homePage;
+            UiKit.Surface page = _page switch
+            {
+                Shown.Quick => _quickPage,
+                Shown.NewCareer => _newCareerPage,
+                Shown.Hub => _hubPage,
+                Shown.Slots => _slotsPage,
+                Shown.Squad => _squadPage,
+                Shown.Market => _marketPage,
+                _ => _homePage,
+            };
             if (!(page.Body.layout.width > 0)) return;
             _reported = true;
             float s = _ui.PixelsPerPoint;
@@ -476,7 +493,7 @@ namespace Eleven.Host
                 return;
             }
 
-            if (_page == Shown.NewCareer || _page == Shown.Hub || _page == Shown.Slots || _page == Shown.Squad)
+            if (_page != Shown.Quick)
             {
                 ReportCareer(At);
                 return;
