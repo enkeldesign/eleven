@@ -1,6 +1,6 @@
 # The transfer market
 
-M6.12b, #203. Clubs buy and sell footballers under contract, for fees, in two windows a season. A buyer improves the weakest place in its XI with the best footballer it can afford from its division or below, weighing quality against price. A club over its wage budget lists its highest-paid outside its XI. Each fee moves from the buyer's balance to the seller's, so the world's money is conserved, and the footballer moves with a new contract. M6.12c gives your club its own market. Until then your club neither buys nor sells.
+M6.12b, #203. Clubs buy and sell footballers under contract, for fees, in two windows a season. A buyer improves the weakest place in its XI with the best footballer it can afford from its division or below, weighing quality against price. A club over its wage budget lists its highest-paid outside its XI. Each fee moves from the buyer's balance to the seller's, so the world's money is conserved, and the footballer moves with a new contract. In either career role, you can offer your own players to these buyers through the [transfer list](market.md#your-transfer-list). Shortlist purchases follow in #206.
 
 The parts:
 - **`Transfers`** (`Eleven.Career`): a footballer's value and asking price, a club's XI, and the window.
@@ -28,7 +28,7 @@ The parts:
 | By age | under 21: ×(1 + 0.15 a level of room to his potential), at most ×1.6; 21–27: ×1; from 28: ×0.75; from 30: ×0.5; from 32: ×0.25 |
 | By contract | one year left: ×0.5; two: ×0.8; three or more: ×1 |
 
-**Asked** (`Transfers.Asking`): his value, ×1.25 (`WantedMarkup`) if his club wants him (#201).
+**Asked** (`Transfers.Asking`): his value for an explicitly listed player, otherwise ×1.25 (`WantedMarkup`) if his club wants him (#201).
 
 ## A club's XI
 

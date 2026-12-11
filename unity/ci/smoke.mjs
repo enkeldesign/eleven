@@ -545,7 +545,7 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       // #210: browse without advancing the career. A keyboard selects a position,
       // the next page exposes another player's terms, and the fee/wage filter also works by touch.
       const marketButton = /ELEVEN hub shown .* market=(\d+),(\d+)/;
-      const marketState = /ELEVEN market shown pos=(?<position>\d+) budget=(?<budget>\d+) count=(?<count>\d+) start=(?<start>\d+) first=(?<first>-?\d+,-?\d+) id=(?<id>\d+) budgetOn=(?<budgetOn>-?\d+,-?\d+) next=(?<next>-?\d+,-?\d+) back=(?<back>-?\d+,-?\d+) minTarget=(?<minTarget>[\d.]+) contracts=(?<contracts>-?\d+,-?\d+)/;
+      const marketState = /ELEVEN market shown pos=(?<position>\d+) budget=(?<budget>\d+) count=(?<count>\d+) start=(?<start>\d+) first=(?<first>-?\d+,-?\d+) id=(?<id>\d+) budgetOn=(?<budgetOn>-?\d+,-?\d+) next=(?<next>-?\d+,-?\d+) back=(?<back>-?\d+,-?\d+) minTarget=(?<minTarget>[\d.]+) contracts=(?<contracts>-?\d+,-?\d+) transferList=(?<transferList>-?\d+,-?\d+)/;
       const marketAfter = async (since) => (await waitForLog(marketState, 10_000, since))?.match.groups;
       const marketPoint = (pair) => at(...pair.split(',').map(Number));
       const openMarket = async () => {
@@ -627,6 +627,33 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       await tap(marketPoint(afterContracts.back));
       const sameDay = (await waitForLog(hubPattern, 5000, closingMarket))?.match;
       check('Contract decisions return to the same matchday', sameDay?.[2] === first[2] && sameDay?.[3] === first[3], short(sameDay));
+
+      const sellMarket = await openMarket();
+      const fromListings = logs.length;
+      await tap(marketPoint(sellMarket.transferList));
+      const listings = (await waitForLog(/ELEVEN transfer list shown count=(\d+) offer=(-?\d+,-?\d+) back=(-?\d+,-?\d+) minTarget=([\d.]+)/, 5000, fromListings))?.match;
+      if (!listings) throw new Error('Transfer list did not open');
+      check('Transfer list offers the squad with 44 pt controls', Number(listings[1]) === 23 && Number(listings[4]) >= 43.9, short(listings));
+      const fromOffer = logs.length;
+      await tap(marketPoint(listings[2]));
+      const offered = (await waitForLog(/ELEVEN listing player=(\d+) choice=For sale/, 5000, fromOffer))?.match;
+      check('Touch lists a player for sale', !!offered, short(offered));
+      if (!offered) throw new Error('No transfer listing');
+      const fromWithdraw = logs.length;
+      await page.keyboard.press('Shift+Tab');
+      const withdrawRing = await waitForLog(new RegExp('ELEVEN listing focus player=' + offered[1] + ' option=Unlisted ring=Flex'), 5000, fromWithdraw);
+      check('Unlisted takes visible keyboard focus for that player', !!withdrawRing, short(withdrawRing?.match));
+      await page.keyboard.press('Enter');
+      const withdrawn = await waitForLog(new RegExp('ELEVEN listing player=' + offered[1] + ' choice=Unlisted'), 5000, fromWithdraw);
+      check('Keyboard withdraws the listing', !!withdrawn, short(withdrawn?.match));
+      const fromListBack = logs.length;
+      await page.keyboard.press('Escape');
+      const marketAgain = await marketAfter(fromListBack);
+      if (!marketAgain) throw new Error('Escape did not leave the transfer list');
+      const fromMarketBack = logs.length;
+      await tap(marketPoint(marketAgain.back));
+      const afterListing = (await waitForLog(hubPattern, 5000, fromMarketBack))?.match;
+      check('Transfer list preserves the matchday', afterListing?.[2] === first[2] && afterListing?.[3] === first[3], short(afterListing));
 
       const fromSimulate = logs.length;
       await tap(point(first, 7));

@@ -48,6 +48,9 @@ namespace Eleven.Career
         /// <summary>Manual decisions on this club's expiring contracts, ordered by footballer id for saving.</summary>
         public SortedDictionary<int, ContractChoice> ContractChoices = new SortedDictionary<int, ContractChoice>();
 
+        /// <summary>Owned footballers the manager offers for sale at value, ordered by id for saving.</summary>
+        public SortedSet<int> TransferList = new SortedSet<int>();
+
         /// <summary>
         /// The human's picks (#179): his XI's 11 footballers, then his bench. Empty: the AI's rule
         /// picks, as it does for every other club.
