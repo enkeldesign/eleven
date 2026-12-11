@@ -47,10 +47,13 @@ namespace Eleven.Career
         public static ContractRules Reference => new ContractRules();
     }
 
+    public enum ContractChoice : byte { Auto, Renew, Release }
+
     /// <summary>A footballer's move at the season's turn (#201): released (to 0), or signed from the free agents (from 0).</summary>
     public sealed class ContractMove
     {
         public int PlayerId, From, To;
+        public bool RenewalOverBudget;
         public string FirstName = "", LastName = "";
     }
 
