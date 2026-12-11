@@ -44,6 +44,88 @@ namespace Eleven.Career.Tests
         }
 
         [Fact]
+        public void Preview_is_read_only_and_clearing_an_order_leaves_auto_to_the_new_division()
+        {
+            (World w, _) = New();
+            Rich(w);
+            Club club = w.Clubs.First(c => c.Division == 2);
+            Player veteran = Set(w.Players.First(p => p.ClubId == club.Id), 33, 12, 1);
+            byte[] before = WorldCodec.Encode(w);
+            Contracts.Decision preview = Contracts.Plan(w, club, club.Division, false).Single(d => d.Player == veteran);
+            Assert.True(preview.Renew);
+            Assert.Equal(before, WorldCodec.Encode(w));
+            Assert.False(Contracts.SetChoice(w.Clubs[0], veteran, ContractChoice.Release));
+            Assert.True(Contracts.SetChoice(club, veteran, ContractChoice.Release));
+            Assert.True(Contracts.SetChoice(club, veteran, ContractChoice.Renew));
+            Assert.True(Contracts.SetChoice(club, veteran, ContractChoice.Auto));
+            Assert.Equal(before, WorldCodec.Encode(w));
+            var promoted = Divisions(w);
+            promoted[club.Id] = 1;
+            Assert.Contains(veteran, Contracts.Turn(w, 2, promoted).Released);
+        }
+
+        [Fact]
+        public void Manual_releases_free_wages_before_manual_renewals_and_each_order_is_consumed()
+        {
+            (World w, _) = New();
+            Club club = w.Clubs.First(c => c.Division == 2);
+            List<Player> squad = w.Players.Where(p => p.ClubId == club.Id).ToList();
+            foreach (Player p in squad) p.ContractYears = 3;
+            Player keep = Set(squad[0], 29, 4, 1), sell = Set(squad[1], 25, 16, 1);
+            keep.Wage = 1;
+            sell.Wage = Finance.Wage(keep, club.Division) + 10;
+            club.LastSeason.Days = 217;
+            long bill = Finance.WageBill(w, club);
+            club.LastSeason.Amounts[(int)LedgerLine.Broadcasting] = (long)Math.Round(bill * 31 / FinanceRules.Reference.WageShare[1]);
+            club.ContractChoices[keep.Id] = ContractChoice.Renew;
+            club.ContractChoices[sell.Id] = ContractChoice.Release;
+
+            ContractTurn turn = Contracts.Turn(w, 2, Divisions(w));
+            Assert.Contains(keep, turn.Renewed);
+            Assert.Contains(sell, turn.Released);
+            Assert.Equal((Finance.Wage(keep, club.Division), Contracts.RenewYears(keep.Age)), (keep.Wage, keep.ContractYears));
+            Assert.Empty(club.ContractChoices);
+        }
+
+        [Fact]
+        public void A_requested_raise_outside_the_budget_is_refused_and_the_reason_survives_a_save()
+        {
+            (World w, _) = New();
+            Club club = w.Clubs[1];
+            foreach (Player p in w.Players.Where(p => p.ClubId == club.Id)) p.ContractYears = 3;
+            Player raise = Set(w.Players.First(p => p.ClubId == club.Id), 28, 17, 1);
+            raise.Wage = 1;
+            club.LastSeason.Amounts[(int)LedgerLine.Broadcasting] = 1;
+            club.ContractChoices[raise.Id] = ContractChoice.Renew;
+            Contracts.Turn(w, 2, Divisions(w));
+
+            Assert.Contains(WorldCodec.Decode(WorldCodec.Encode(w)).LastMoves,
+                m => m.PlayerId == raise.Id && m.From == club.Id && m.To == 0 && m.RenewalOverBudget);
+        }
+
+        [Fact]
+        public void Saving_keeps_choices_and_an_older_world_defaults_to_auto()
+        {
+            (World w, _) = New();
+            Club club = w.Clubs[0];
+            Player p = w.Players.First(p => p.ClubId == club.Id && p.ContractYears == 1);
+            byte[] original = WorldCodec.Encode(w);
+            club.ContractChoices[p.Id] = ContractChoice.Release;
+            World saved = WorldCodec.Decode(WorldCodec.Encode(w));
+            Assert.True(saved.Clubs[0].ContractChoices.TryGetValue(p.Id, out ContractChoice choice));
+            Assert.Equal(ContractChoice.Release, choice);
+
+            // With no instructions or refusals the format-12 tail is two zero counts.
+            var eleven = new CanonicalWriter(original.Length);
+            eleven.WriteBytes(original[..4]);
+            eleven.WriteInt32(11);
+            eleven.WriteBytes(original[8..^8]);
+            World migrated = WorldCodec.Decode(eleven.ToArray());
+            Assert.All(migrated.Clubs, c => Assert.Empty(c.ContractChoices));
+            Assert.Equal(original, WorldCodec.Encode(migrated));
+        }
+
+        [Fact]
         public void The_generators_contracts_run_one_to_five_seasons_shorter_for_the_older_and_a_youths_is_his_first()
         {
             (World w, _) = New();
@@ -310,7 +392,7 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_contracts_free_agents_and_the_turns_moves_and_a_format_9_world_reads_them_by_the_rules()
         {
             (World w, _) = New();
-            Assert.Equal(11, WorldCodec.FormatVersion);
+            Assert.Equal(12, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 9 is format 10 less its section: each footballer's contract and free season, and the turn's moves.

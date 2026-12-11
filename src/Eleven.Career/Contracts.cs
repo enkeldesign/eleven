@@ -47,10 +47,13 @@ namespace Eleven.Career
         public static ContractRules Reference => new ContractRules();
     }
 
+    public enum ContractChoice : byte { Auto, Renew, Release }
+
     /// <summary>A footballer's move at the season's turn (#201): released (to 0), or signed from the free agents (from 0).</summary>
     public sealed class ContractMove
     {
         public int PlayerId, From, To;
+        public bool RenewalOverBudget;
         public string FirstName = "", LastName = "";
     }
 
@@ -105,6 +108,67 @@ namespace Eleven.Career
         public static double ReplacementLevel(World world, Club club, int division, DevelopmentRules? development = null) =>
             Development.YouthLevel(world, club, division, development);
 
+        /// <summary>The decision for an ending contract at a specified division and wage budget.</summary>
+        public sealed class Decision
+        {
+            public Player Player = null!;
+            public bool Renew, RenewalOverBudget;
+            public int Wage, Years;
+        }
+
+        public static ContractChoice Choice(Club club, int id) =>
+            club.ContractChoices.TryGetValue(id, out ContractChoice value) ? value : ContractChoice.Auto;
+
+        public static bool SetChoice(Club club, Player player, ContractChoice value)
+        {
+            if (player.ClubId != club.Id || player.ContractYears != 1 || !Enum.IsDefined(typeof(ContractChoice), value)) return false;
+            if (value == ContractChoice.Auto) club.ContractChoices.Remove(player.Id);
+            else club.ContractChoices[player.Id] = value;
+            return true;
+        }
+
+        // The hub estimates the default in the current division. The turn uses the new division
+        // after any relegation wage cut, with the manager's latest instructions.
+        public static List<Decision> Plan(World world, Club club, int division, bool useInstructions,
+            ContractRules? rules = null, DevelopmentRules? development = null)
+        {
+            rules ??= ContractRules.Reference;
+            var ending = world.Players.FindAll(p => p.ClubId == club.Id && p.ContractYears <= 1);
+            ending.Sort((a, b) => Development.Level(a) != Development.Level(b) ? Development.Level(b).CompareTo(Development.Level(a)) : a.Id.CompareTo(b.Id));
+            long bill = Finance.WageBill(world, club), budget = Finance.WageBudget(world, club, division: division);
+            var decisions = new List<Decision>(ending.Count);
+            var candidates = new List<Decision>();
+            foreach (Player p in ending)
+            {
+                ContractChoice choice = useInstructions ? Choice(club, p.Id) : ContractChoice.Auto;
+                bool keep = choice == ContractChoice.Renew || (choice == ContractChoice.Auto && Wanted(world, club, p, division, rules, development));
+                var decision = new Decision { Player = p, Renew = keep, Wage = Finance.Wage(p, division), Years = RenewYears(p.Age, rules) };
+                if (keep) candidates.Add(decision);
+                else
+                {
+                    decisions.Add(decision);
+                    bill -= p.Wage;
+                }
+            }
+
+            // All outright releases have freed their wages. Allocate raises best first. A failed
+            // renewal releases its wage for the next player, as in the original automatic turn.
+            foreach (Decision d in candidates)
+            {
+                Player p = d.Player;
+                if (d.Wage <= p.Wage || bill - p.Wage + d.Wage <= budget) bill += d.Wage - p.Wage;
+                else
+                {
+                    d.Renew = false;
+                    d.RenewalOverBudget = useInstructions && Choice(club, p.Id) == ContractChoice.Renew;
+                    bill -= p.Wage;
+                }
+            }
+
+            decisions.AddRange(candidates);
+            return decisions;
+        }
+
         /// <summary>The free agents: the world's footballers without a club.</summary>
         public static List<Player> FreeAgents(World world) => world.Players.FindAll(p => p.ClubId == 0);
 
@@ -139,51 +203,34 @@ namespace Eleven.Career
                     }
                 }
 
-                long budget = Finance.WageBudget(world, c, division: d), bill = Finance.WageBill(world, c);
-                var ending = new List<Player>();
+                List<Decision> decisions = Plan(world, c, d, true, rules, development);
                 foreach (Player p in world.Players)
                 {
-                    if (p.ClubId != c.Id) continue;
-                    p.ContractYears--;
-                    if (p.ContractYears <= 0) ending.Add(p);
+                    if (p.ClubId == c.Id) p.ContractYears--;
                 }
 
-                ending.Sort((a, b) => Development.Level(a) != Development.Level(b) ? Development.Level(b).CompareTo(Development.Level(a)) : a.Id.CompareTo(b.Id));
                 var gone = new HashSet<int>();
-                void Release(Player p)
+                foreach (Decision decision in decisions)
                 {
-                    bill -= p.Wage;
+                    Player p = decision.Player;
+                    if (decision.Renew)
+                    {
+                        p.Wage = decision.Wage;
+                        p.ContractYears = decision.Years;
+                        turn.Renewed.Add(p);
+                        continue;
+                    }
+
                     p.ClubId = 0;
                     p.FreeSince = season;
                     p.ContractYears = 0;
                     gone.Add(p.Id);
                     releasedBy[p.Id] = c.Id;
                     turn.Released.Add(p);
-                    world.LastMoves.Add(new ContractMove { PlayerId = p.Id, From = c.Id, To = 0, FirstName = p.FirstName, LastName = p.LastName });
+                    world.LastMoves.Add(new ContractMove { PlayerId = p.Id, From = c.Id, To = 0, FirstName = p.FirstName, LastName = p.LastName, RenewalOverBudget = decision.RenewalOverBudget });
                 }
 
-                // The unwanted go first, so their wages are off the bill before any renewal is budgeted (Codex on #204).
-                var wanted = new List<Player>();
-                foreach (Player p in ending)
-                {
-                    if (Wanted(world, c, p, d, rules, development)) wanted.Add(p);
-                    else Release(p);
-                }
-
-                // Then the wanted, the best first: renewed while the budget holds.
-                foreach (Player p in wanted)
-                {
-                    int wage = Finance.Wage(p, d);
-                    if (wage <= p.Wage || bill - p.Wage + wage <= budget)
-                    {
-                        bill += wage - p.Wage;
-                        p.Wage = wage;
-                        p.ContractYears = RenewYears(p.Age, rules);
-                        turn.Renewed.Add(p);
-                    }
-                    else Release(p);
-                }
-
+                c.ContractChoices.Clear();
                 Development.Leave(c, gone);
             }
 

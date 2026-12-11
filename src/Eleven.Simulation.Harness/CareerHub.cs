@@ -375,8 +375,10 @@ namespace Eleven.Simulation.Harness
         /// <summary>Your club's contracts ending this season (#201), e.g. "Out of contract this season: A. Name, B. Name."; empty when none.</summary>
         public static string ContractLine(CareerSession s)
         {
-            List<string> ending = s.World.Players.Where(p => p.ClubId == s.Club && p.ContractYears == 1).OrderBy(p => p.Id).Select(p => Initial(p.FirstName, p.LastName)).ToList();
-            return ending.Count == 0 ? "" : "Out of contract this season: " + string.Join(", ", ending) + ".";
+            Club club = s.World.Clubs.Single(c => c.Id == s.Club);
+            List<Player> ending = s.World.Players.Where(p => p.ClubId == club.Id && p.ContractYears == 1).OrderBy(p => p.Id).ToList();
+            int automatic = ending.Count(p => Contracts.Choice(club, p.Id) == ContractChoice.Auto);
+            return ending.Count == 0 ? "" : "Out of contract this season: " + string.Join(", ", ending.Select(p => Initial(p.FirstName, p.LastName))) + $". {automatic} on Auto.";
         }
 
         // "A. Name".
@@ -436,7 +438,7 @@ namespace Eleven.Simulation.Harness
             if (youth.Count > 0) parts.Add("From the youth: " + string.Join("; ", youth));
 
             // Contracts (#201): whom your club let go, and whom it signed free.
-            List<string> released = s.World.LastMoves.Where(m => m.From == s.Club && m.To == 0).Select(m => Short(m.FirstName, m.LastName)).ToList();
+            List<string> released = s.World.LastMoves.Where(m => m.From == s.Club && m.To == 0).Select(m => Short(m.FirstName, m.LastName) + (m.RenewalOverBudget ? " (renewal exceeded the wage budget)" : "")).ToList();
             if (released.Count > 0) parts.Add("Released: " + string.Join(", ", released));
             List<string> signed = s.World.LastMoves.Where(m => m.From == 0 && m.To == s.Club).Select(m => Short(m.FirstName, m.LastName)).ToList();
             if (signed.Count > 0) parts.Add("Signed: " + string.Join(", ", signed));

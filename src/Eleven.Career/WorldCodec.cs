@@ -15,7 +15,7 @@ namespace Eleven.Career
     public static class WorldCodec
     {
         public const int Magic = 0x454C5744; // "ELWD"
-        public const int FormatVersion = 11;
+        public const int FormatVersion = 12;
 
         /// <summary>Format 1 (#157), read as format 2 with nobody banned or cautioned.</summary>
         public const int FirstFormat = 1;
@@ -270,6 +270,27 @@ namespace Eleven.Career
                 w.WriteByte((byte)t.Window);
                 w.WriteString(t.FirstName);
                 w.WriteString(t.LastName);
+            }
+
+            // Format 12: typed club market instructions. Renew and Release carry the
+            // originating club and player. Later market instruction kinds can add their own payload.
+            int instructions = 0;
+            foreach (Club c in world.Clubs) instructions += c.ContractChoices.Count;
+            w.WriteInt32(instructions);
+            foreach (Club c in world.Clubs)
+            {
+                foreach (var choice in c.ContractChoices)
+                {
+                    w.WriteByte((byte)choice.Value);
+                    w.WriteInt32(c.Id);
+                    w.WriteInt32(choice.Key);
+                }
+            }
+
+            w.WriteInt32(world.LastMoves.FindAll(m => m.RenewalOverBudget).Count);
+            for (int i = 0; i < world.LastMoves.Count; i++)
+            {
+                if (world.LastMoves[i].RenewalOverBudget) w.WriteInt32(i);
             }
 
             return w.ToArray();
@@ -604,6 +625,29 @@ namespace Eleven.Career
                     t.FirstName = r.ReadString();
                     t.LastName = r.ReadString();
                     world.LastTransfers.Add(t);
+                }
+            }
+
+            if (version >= 12)
+            {
+                int count = Count(r.ReadInt32());
+                for (int i = 0; i < count; i++)
+                {
+                    var choice = (ContractChoice)r.ReadByte();
+                    int clubId = r.ReadInt32(), playerId = r.ReadInt32();
+                    Club? club = world.Clubs.Find(c => c.Id == clubId);
+                    Player? player = world.Players.Find(p => p.Id == playerId);
+                    if (choice == ContractChoice.Auto || club == null || player == null || club.ContractChoices.ContainsKey(playerId)
+                        || !Contracts.SetChoice(club, player, choice)) throw new FormatException("Invalid contract instruction.");
+                }
+
+                int refused = Count(r.ReadInt32());
+                for (int i = 0; i < refused; i++)
+                {
+                    int index = r.ReadInt32();
+                    if ((uint)index >= (uint)world.LastMoves.Count || world.LastMoves[index].To != 0 || world.LastMoves[index].RenewalOverBudget)
+                        throw new FormatException("Invalid refused renewal.");
+                    world.LastMoves[index].RenewalOverBudget = true;
                 }
             }
 

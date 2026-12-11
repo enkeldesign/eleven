@@ -117,6 +117,7 @@ namespace Eleven.Host
             Slots,
             Squad,
             Market,
+            Contracts,
         }
 
         private Shown _page;
@@ -254,7 +255,8 @@ namespace Eleven.Host
             // Consume the pair once so it cannot also dismiss the hub we just returned to.
             if (!Open || _lastBackFrame == Time.frameCount) return;
             _lastBackFrame = Time.frameCount;
-            if (_page == Shown.Market) CloseMarket();
+            if (_page == Shown.Contracts) CloseContracts();
+            else if (_page == Shown.Market) CloseMarket();
             else if (_page != Shown.Home) ShowHome();
         }
 
@@ -308,6 +310,7 @@ namespace Eleven.Host
             _hubPage.Element.style.display = page == Shown.Hub ? DisplayStyle.Flex : DisplayStyle.None;
             _slotsPage.Element.style.display = page == Shown.Slots ? DisplayStyle.Flex : DisplayStyle.None;
             _squadPage.Element.style.display = page == Shown.Squad ? DisplayStyle.Flex : DisplayStyle.None;
+            _contractsPage.Element.style.display = page == Shown.Contracts ? DisplayStyle.Flex : DisplayStyle.None;
             _marketPage.Element.style.display = page == Shown.Market ? DisplayStyle.Flex : DisplayStyle.None;
             _reported = false;
 
@@ -476,6 +479,7 @@ namespace Eleven.Host
                 Shown.Slots => _slotsPage,
                 Shown.Squad => _squadPage,
                 Shown.Market => _marketPage,
+                Shown.Contracts => _contractsPage,
                 _ => _homePage,
             };
             if (!(page.Body.layout.width > 0)) return;

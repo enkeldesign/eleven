@@ -268,6 +268,7 @@ namespace Eleven.Host
             _squadPage.Element.style.display = DisplayStyle.None;
 
             BuildMarketPage();
+            BuildContractsPage();
             _scrim.Add(_newCareerPage.Element);
             _scrim.Add(_squadPage.Element);
             _squadPage.Body.RegisterCallback<GeometryChangedEvent>(_ => Report());
@@ -574,6 +575,7 @@ namespace Eleven.Host
         private List<VisualElement> CareerFocusOrder()
         {
             var order = new List<VisualElement>();
+            if (_page == Shown.Contracts) return ContractsFocusOrder();
             if (_page == Shown.Market) return MarketFocusOrder();
             if (_page == Shown.Squad)
             {
@@ -613,6 +615,12 @@ namespace Eleven.Host
         // Where the shown career page's actions are, and what it says, for the smoke test.
         private void ReportCareer(Func<UiKit.Raised, string> at)
         {
+            if (_page == Shown.Contracts)
+            {
+                ReportContracts(at);
+                return;
+            }
+
             if (_page == Shown.Market)
             {
                 ReportMarket(at);

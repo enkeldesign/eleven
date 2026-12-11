@@ -20,7 +20,7 @@ The career is saved into its slot on Start, after every fixture and on the next 
 - **Your picks out** (#179), when any is: "Picked but out: A. Name; the AI's pick takes his place."
 - **Who's out** (#176), when anyone is: "Out: A. Name (injured, 12 days), B. Name (banned, 1 league match)" ([squads.md](squads.md)).
 - **Your money** (#198): "Balance 1,240k. Wages 41k a week of a 45k budget." ([finances.md](finances.md)).
-- **Your contracts ending** (#201), when any do: "Out of contract this season: A. Name, B. Name." ([contracts.md](contracts.md)).
+- **Your contracts ending** (#201), when any do: "Out of contract this season: A. Name, B. Name. 2 on Auto." ([contracts.md](contracts.md)).
 - **The window's transfers** (#203), after a window that made any: "Transfers: A. Name, ROV to WYS, 1,240k; B. Name, QUE to DRA, 380k." ([transfers.md](transfers.md)).
 - **Your board** (#200): "The board: finish 6th or higher, reach the round of 16 and end the season in the black. Confidence 62: pleased." ([board.md](board.md)).
 - **Your training** (#196): "Training: Hard. Faster development, slower recovery, more injuries." ([training.md](training.md)).
@@ -40,7 +40,7 @@ The actions:
 | **Next season** | The season is over | Rolls over (#164) |
 | **Save** | Always | Saves into the career's slot at once (#171) |
 | **Squad** | Always | Your squad: pick your XI and bench ([squads.md](squads.md#your-squad)) |
-| **Market** | Always | Browse other clubs’ players by position, inspect asking prices and filter by your budget ([transfer market](market.md)) |
+| **Market** | Always | Choose renewals and releases for expiring contracts, browse other clubs’ players by position, inspect asking prices and filter by your budget ([transfer market](market.md)) |
 | **Training** | Always | Cycles your club's training: Auto, Light, Normal, Hard (#196) |
 | **Home** | Always | Back to Home; Career's slots return here |
 
