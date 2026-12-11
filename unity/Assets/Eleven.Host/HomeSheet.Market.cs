@@ -82,7 +82,7 @@ namespace Eleven.Host
             FilterMarket();
             ShowPage(Shown.Market);
             _marketScroll.scrollOffset = Vector2.zero;
-            if (_ui.KeyboardFocus) _marketPosition.Segments[0].Element.Focus();
+            if (_ui.KeyboardFocus) _marketContracts.Element.Focus();
         }
 
         private void CloseMarket()

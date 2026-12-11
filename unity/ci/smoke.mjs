@@ -520,6 +520,8 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       check('Career opens five empty slots', !!slots && slots[1] === '5' && slots[2] === '5' && slots[5] === 'New_career', short(slots));
       if (!slots) throw new Error('no slots');
 
+      // The world uses UTC ticks for its seed. This date gives the starting club expiring contracts.
+      await page.clock.setFixedTime(new Date('2026-01-01T00:00:00Z'));
       const fromCareer = logs.length;
       await tap(point(slots, 3));
       const newCareer = (await waitForLog(/ELEVEN home shown page=newcareer clubs=(\d+) club=(\d+) role=(\d+) start=(\d+),(\d+)/, 10_000, fromCareer))?.match ?? null;
@@ -595,28 +597,26 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       const returned = (await waitForLog(hubPattern, 5_000, sinceMarket))?.match;
       check('Back leaves the market without playing a fixture', returned?.[2] === first[2] && returned?.[3] === first[3], short(returned));
 
-      // Set an instruction by touch, then change it with the keyboard. An occasional
-      // newly generated squad has no expiring deals, in which case its Back still works.
+      // Set an instruction by touch, then change it with the keyboard.
       const contractMarket = await openMarket();
       const contractStart = logs.length;
       await tap(marketPoint(contractMarket.contracts));
       const contracts = (await waitForLog(/ELEVEN contracts shown count=(\d+) renew=(-?\d+,-?\d+) back=(-?\d+,-?\d+) minTarget=([\d.]+)/, 5000, contractStart))?.match;
       if (!contracts) throw new Error('Contracts did not open');
       check('Contracts has 44 pt targets', Number(contracts[4]) >= 43.9, short(contracts));
-      if (Number(contracts[1]) > 0) {
-        const touched = logs.length;
-        await tap(marketPoint(contracts[2]));
-        const renew = (await waitForLog(/ELEVEN contract player=(\d+) choice=Renew/, 5000, touched))?.match;
-        check('Touch schedules a renewal', !!renew, short(renew));
-        if (!renew) throw new Error('Renew did not select the player');
-        const tabbed = logs.length;
-        await page.keyboard.press('Tab');
-        const ring = await waitForLog(new RegExp('ELEVEN contract focus player=' + renew[1] + ' option=Release ring=Flex'), 5000, tabbed);
-        check('Tab shows focus on Release for the same player', !!ring, short(ring?.match));
-        await page.keyboard.press('Enter');
-        const release = await waitForLog(new RegExp('ELEVEN contract player=' + renew[1] + ' choice=Release'), 5000, tabbed);
-        check('Keyboard changes the same decision to Release', !!release, short(release?.match));
-      }
+      if (Number(contracts[1]) < 1) throw new Error('The contract smoke fixture needs an expiring player');
+      const touched = logs.length;
+      await tap(marketPoint(contracts[2]));
+      const renew = (await waitForLog(/ELEVEN contract player=(\d+) choice=Renew/, 5000, touched))?.match;
+      check('Touch schedules a renewal', !!renew, short(renew));
+      if (!renew) throw new Error('Renew did not select the player');
+      const tabbed = logs.length;
+      await page.keyboard.press('Tab');
+      const ring = await waitForLog(new RegExp('ELEVEN contract focus player=' + renew[1] + ' option=Release ring=Flex'), 5000, tabbed);
+      check('Tab shows focus on Release for the same player', !!ring, short(ring?.match));
+      await page.keyboard.press('Enter');
+      const release = await waitForLog(new RegExp('ELEVEN contract player=' + renew[1] + ' choice=Release'), 5000, tabbed);
+      check('Keyboard changes the same decision to Release', !!release, short(release?.match));
       const closingContracts = logs.length;
       await page.keyboard.press('Escape');
       const afterContracts = await marketAfter(closingContracts);
