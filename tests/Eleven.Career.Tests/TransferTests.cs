@@ -220,6 +220,32 @@ namespace Eleven.Career.Tests
             Assert.Equal(saved, WorldCodec.Encode(loaded));
         }
 
+        [Theory]
+        [InlineData(TransferWindow.MidSeason)]
+        [InlineData(TransferWindow.PreSeason)]
+        public void A_managed_club_buys_the_first_eligible_bid_at_the_live_price(TransferWindow window)
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs[0]);
+            Poor(w, buyer);
+            Club seller = w.Clubs[1];
+            var targets = SquadOf(w, seller).Where(p => p.Positions[0] == Position.CentreBack).Take(3).ToList();
+            foreach (Player target in targets) seller.TransferList.Add(target.Id);
+            int fee = checked((int)Transfers.Value(targets[1], seller.Division));
+            buyer.Shortlist.Add(new TransferBid { PlayerId = targets[0].Id, MaximumFee = 1 });
+            buyer.Shortlist.Add(new TransferBid { PlayerId = targets[1].Id, MaximumFee = fee + 10 });
+            buyer.Shortlist.Add(new TransferBid { PlayerId = targets[2].Id, MaximumFee = int.MaxValue });
+            byte[] save = WorldCodec.Encode(w);
+            w = WorldCodec.Decode(save);
+            buyer = w.Clubs.Single(c => c.Id == buyer.Id);
+            Assert.Equal(targets.Select(p => p.Id), buyer.Shortlist.Select(b => b.PlayerId));
+            long balance = buyer.Balance;
+            Transfer signed = Assert.Single(Transfers.Window(w, 1, window, excluded: new[] { buyer.Id }));
+            Assert.Equal((targets[1].Id, (long)fee), (signed.PlayerId, signed.Fee));
+            Assert.Equal(balance - fee, buyer.Balance);
+            Assert.Equal(new[] { targets[0].Id, targets[2].Id }, buyer.Shortlist.Select(b => b.PlayerId));
+        }
+
         [Fact]
         public void A_buyer_without_the_balance_or_the_budget_or_the_room_buys_none_and_the_humans_club_is_out_of_it()
         {
