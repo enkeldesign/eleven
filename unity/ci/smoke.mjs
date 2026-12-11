@@ -527,6 +527,8 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       const newCareer = (await waitForLog(/ELEVEN home shown page=newcareer clubs=(\d+) club=(\d+) role=(\d+) start=(\d+),(\d+)/, 10_000, fromCareer))?.match ?? null;
       check('New career offers a new world\'s 36 clubs', !!newCareer && newCareer[1] === '36', short(newCareer));
       if (!newCareer) throw new Error('no New career');
+      // The world now has its seed. Let UI Toolkit's scheduled callbacks advance normally.
+      await page.clock.setSystemTime(new Date());
 
       const fromStart = logs.length;
       await tap(point(newCareer, 4));
