@@ -171,6 +171,55 @@ namespace Eleven.Career.Tests
             Assert.Equal((back.Id, seller.Id, buyer.Id, value), (t.PlayerId, t.From, t.To, t.Fee));
         }
 
+        [Theory]
+        [InlineData(TransferWindow.MidSeason)]
+        [InlineData(TransferWindow.PreSeason)]
+        public void A_manager_can_offer_a_player_across_divisions_at_value_and_only_that_player_can_leave(TransferWindow window)
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs.First(c => c.Division == 2));
+            Club seller = w.Clubs[0];
+            Poor(w, buyer);
+            NoOtherBacks(w, buyer);
+            List<Player> backs = SquadOf(w, seller).Where(p => p.Positions[0] == Position.CentreBack).ToList();
+            Player listed = Set(backs[0], 16), unlisted = Set(backs[1], 20);
+            int[] managed = { seller.Id };
+            Assert.True(Contracts.Wanted(w, seller, listed, seller.Division));
+            Assert.True(Transfers.Asking(w, seller, listed) > Transfers.Value(listed, seller.Division));
+
+            seller.TransferList.Add(listed.Id);
+            seller.TransferList.Remove(listed.Id);
+            Assert.Empty(Transfers.Window(w, 1, window, excluded: managed));
+            seller.TransferList.Add(listed.Id);
+            long value = Transfers.Value(listed, seller.Division);
+            long cash = buyer.Balance + seller.Balance;
+            Transfer sale = Assert.Single(Transfers.Window(w, 1, window, excluded: managed));
+            Assert.Equal((listed.Id, seller.Id, buyer.Id, value), (sale.PlayerId, sale.From, sale.To, sale.Fee));
+            Assert.Equal(seller.Id, unlisted.ClubId);
+            Assert.Equal(cash, buyer.Balance + seller.Balance);
+            Assert.Equal((-value, value), (buyer.Season[LedgerLine.Transfers], seller.Season[LedgerLine.Transfers]));
+            Assert.DoesNotContain(listed.Id, seller.TransferList);
+            Assert.DoesNotContain(listed.Id, buyer.TransferList);
+        }
+
+        [Fact]
+        public void An_unsold_listing_and_a_contract_instruction_on_the_same_player_survive_a_save()
+        {
+            (World w, _) = New();
+            Club club = w.Clubs[0];
+            Player p = SquadOf(w, club).First(p => p.ContractYears == 1);
+            Assert.True(Contracts.SetChoice(club, p, ContractChoice.Renew));
+            club.TransferList.Add(p.Id);
+            Poor(w);
+            Assert.Empty(Transfers.Window(w, 1, TransferWindow.MidSeason, excluded: new[] { club.Id }));
+            byte[] saved = WorldCodec.Encode(w);
+            World loaded = WorldCodec.Decode(saved);
+            Club restored = loaded.Clubs.Single(c => c.Id == club.Id);
+            Assert.Contains(p.Id, restored.TransferList);
+            Assert.Equal(ContractChoice.Renew, Contracts.Choice(restored, p.Id));
+            Assert.Equal(saved, WorldCodec.Encode(loaded));
+        }
+
         [Fact]
         public void A_buyer_without_the_balance_or_the_budget_or_the_room_buys_none_and_the_humans_club_is_out_of_it()
         {
