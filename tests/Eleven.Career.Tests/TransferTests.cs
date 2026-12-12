@@ -116,6 +116,31 @@ namespace Eleven.Career.Tests
         }
 
         [Fact]
+        public void Equal_price_equal_level_targets_are_ranked_by_the_buyers_scout()
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs[0]);
+            Poor(w, buyer);
+            Club seller = w.Clubs[1];
+            foreach (Player p in w.Players.Where(p => p.ClubId != buyer.Id && p.Positions[0] == Position.CentreBack)) Set(p, 1);
+            Player[] candidates = SquadOf(w, seller).Where(p => p.Positions[0] == Position.CentreBack).OrderBy(p => p.Id).Take(2).ToArray();
+            foreach (Player p in candidates)
+            {
+                Set(p, 15);
+                seller.TransferList.Add(p.Id);
+            }
+
+            // Select a reproducible world in which the higher-id target gets the better report.
+            w.Seed = Enumerable.Range(1, 100).Select(i => (ulong)i).First(seed =>
+            {
+                w.Seed = seed;
+                return Scouting.Seen(w, buyer, candidates[1], 0.5).Level > Scouting.Seen(w, buyer, candidates[0], 0.5).Level;
+            });
+            Transfer purchase = Assert.Single(Transfers.Window(w, 1, TransferWindow.MidSeason));
+            Assert.Equal(candidates[1].Id, purchase.PlayerId);
+        }
+
+        [Fact]
         public void A_window_buys_for_a_clubs_weakest_place_from_its_division_or_below_and_the_fee_moves_on_both_ledgers()
         {
             (World w, _) = New();
