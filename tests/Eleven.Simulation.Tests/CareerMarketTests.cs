@@ -29,9 +29,10 @@ namespace Eleven.Simulation.Tests
             int matchday = s.Season.Matchday;
 
             List<MarketRow> rows = CareerMarket.Rows(s, Position.Striker, false);
+            Club observer = s.World.Clubs.Single(c => c.Id == s.Club);
             Player[] expected = s.World.Players
                 .Where(p => p.ClubId != s.Club && p.ClubId != 0 && p.ContractYears > 0 && p.Positions[0] == Position.Striker)
-                .OrderByDescending(Development.Level).ThenBy(p => p.Id).ToArray();
+                .OrderByDescending(p => Scouting.Seen(s.World, observer, p, 0).Level).ThenBy(p => p.Id).ToArray();
             Assert.NotEmpty(expected);
             Assert.Equal(expected.Select(p => p.Id), rows.Select(row => row.PlayerId));
             Player first = expected[0];
@@ -39,11 +40,39 @@ namespace Eleven.Simulation.Tests
             Club seller = s.World.Clubs.Single(c => c.Id == first.ClubId);
             Assert.Equal(($"{first.FirstName} {first.LastName}", seller.Name, first.Age, first.ContractYears),
                 (row.Name, row.Club, row.Age, row.Years));
-            Assert.Equal(Development.Level(first), row.Level);
+            var estimate = Scouting.Seen(s.World, observer, first, 0);
+            Assert.Equal(estimate.Level, row.Level);
+            Assert.Contains($"Estimated level {Math.Floor(estimate.Low)}–{Math.Ceiling(estimate.High)}", row.Details);
             Assert.Equal(Transfers.Value(first, seller.Division), row.Value);
             Assert.Equal(Finance.Wage(first, s.Division), row.Wage);
             Assert.Equal(before, WorldCodec.Encode(s.World));
             Assert.Equal(matchday, s.Season.Matchday);
+        }
+
+        [Fact]
+        public void A_clubs_repeatable_error_shrinks_with_knowledge_and_scouting_skill()
+        {
+            CareerSession s = Start();
+            Club club = s.World.Clubs.Single(c => c.Id == s.Club);
+            Player target = s.World.Players.First(p => p.ClubId != club.Id);
+            Array.Fill(target.Attributes, 10);
+            Manager manager = s.World.Managers.Single(m => m.Id == club.ManagerId);
+            int scouting = ManagerCompetences.Ids.IndexOf("scouting");
+            manager.Competences[scouting] = 1;
+            var unknown = Scouting.Seen(s.World, club, target, 0);
+            Assert.NotEqual(10, unknown.Level);
+            Assert.Equal(2.9, unknown.High - unknown.Level, 10);
+            Assert.InRange(10d, unknown.Low, unknown.High);
+            Assert.Equal(unknown, Scouting.Seen(s.World, club, target, 0));
+            var half = Scouting.Seen(s.World, club, target, 0.5);
+            Assert.Equal((unknown.Level - 10) / 2, half.Level - 10, 10);
+            manager.Competences[scouting] = 20;
+            var skilled = Scouting.Seen(s.World, club, target, 0);
+            Assert.Equal(1d, skilled.High - skilled.Level, 10);
+            Assert.Equal((10d, 10d, 10d), Scouting.Seen(s.World, club, target, 1));
+            Player own = s.World.Players.First(p => p.ClubId == club.Id);
+            double actual = Development.Level(own);
+            Assert.Equal((actual, actual, actual), Scouting.Seen(s.World, club, own, 0));
         }
 
         [Fact]
