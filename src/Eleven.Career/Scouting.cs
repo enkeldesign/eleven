@@ -8,6 +8,8 @@ namespace Eleven.Career
     public sealed class ScoutingRules
     {
         public double BaseSpread = 2;
+        public double SameDivisionKnowledge = 0.5;
+        public double OtherDivisionKnowledge = 0.25;
         public double LeastSkilledScale = 1.45;
         public double MostSkilledScale = 0.5;
     }

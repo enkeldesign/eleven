@@ -193,9 +193,10 @@ namespace Eleven.Career
         /// place; the over-budget listing their highest-paid outside their XI. Each club's
         /// division is <paramref name="division"/>'s, or its own.
         /// </summary>
-        public static List<Transfer> Window(World world, int season, TransferWindow window, IReadOnlyDictionary<int, int>? division = null, ICollection<int>? excluded = null, TransferRules? rules = null)
+        public static List<Transfer> Window(World world, int season, TransferWindow window, IReadOnlyDictionary<int, int>? division = null, ICollection<int>? excluded = null, TransferRules? rules = null, ScoutingRules? scouting = null, Action<double, double>? observedPurchase = null)
         {
             rules ??= TransferRules.Reference;
+            scouting ??= new ScoutingRules();
             int Div(Club c) => division != null && division.TryGetValue(c.Id, out int d) ? d : c.Division;
             bool Out(int club) => excluded != null && excluded.Contains(club);
             var made = new List<Transfer>();
@@ -243,22 +244,28 @@ namespace Eleven.Career
                     double purse = buyer.Balance * rules.SpendShare;
                     Player? best = null;
                     long bestFee = 0;
+                    double bestScore = double.NegativeInfinity, bestEstimate = 0;
                     foreach (Player p in world.Players)
                     {
                         if (p.ClubId == 0 || p.ClubId == buyer.Id || p.Positions.Count == 0 || p.Positions[0] != at) continue;
-                        if (Development.Level(p) < need || !clubs.TryGetValue(p.ClubId, out Club? seller)) continue;
+                        if (!clubs.TryGetValue(p.ClubId, out Club? seller)) continue;
                         // A managed club can offer named players while retaining control of its other sales.
                         if (Out(seller.Id) && !seller.TransferList.Contains(p.Id)) continue;
                         bool isListed = listed.Contains(p.Id);
                         if (!isListed && Div(seller) < d) continue;
+                        double knowledge = Div(seller) == d ? scouting.SameDivisionKnowledge : scouting.OtherDivisionKnowledge;
+                        double estimated = Scouting.Seen(world, buyer, p, knowledge, scouting).Level;
+                        if (estimated < need) continue;
                         if (Count(seller) - 1 < rules.SquadMinimum || Count(seller, at) - 1 < (at == Position.Goalkeeper ? 2 : 1)) continue;
                         long fee = Quote(world, seller, p, Div(seller), isListed, rules).Asking;
                         if (fee > purse || bill + Finance.Wage(p, d) > budget) continue;
-                        double score = Development.Level(p) - rules.LevelsPerK * fee, bestScore = best == null ? 0 : Development.Level(best) - rules.LevelsPerK * bestFee;
+                        double score = estimated - rules.LevelsPerK * fee;
                         if (best == null || score > bestScore || (score == bestScore && (fee < bestFee || (fee == bestFee && p.Id < best.Id))))
                         {
                             best = p;
                             bestFee = fee;
+                            bestScore = score;
+                            bestEstimate = estimated;
                         }
                     }
 
@@ -267,6 +274,7 @@ namespace Eleven.Career
                     if (leaving != null) Release(buyer, leaving);
 
                     Complete(buyer, from, best, bestFee);
+                    observedPurchase?.Invoke(bestEstimate, Development.Level(best));
                 }
             }
 

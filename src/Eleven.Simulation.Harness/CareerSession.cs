@@ -149,7 +149,9 @@ namespace Eleven.Simulation.Harness
         }
 
         /// <summary>The whole matchday quick-simmed, the human's fixture too.</summary>
-        public void Simulate() => CareerSeasons.PlayMatchday(Config, World, Season, Rules, PerSide, (Func<Fixture, PlayedFixture?>?)null, Squad, excluded: new[] { Club });
+        public void Simulate() => Simulate(null);
+
+        internal void Simulate(Action<double, double>? observedPurchase) => CareerSeasons.PlayMatchday(Config, World, Season, Rules, PerSide, (Func<Fixture, PlayedFixture?>?)null, Squad, excluded: new[] { Club }, observedPurchase: observedPurchase);
 
         /// <summary>Your club's training (#196): Auto, then Light, Normal and Hard, and round again. Returns the new one.</summary>
         public TrainingIntensity CycleTraining()
@@ -245,6 +247,8 @@ namespace Eleven.Simulation.Harness
             new CareerSession { Seed = save.Seed, Club = save.Club, Role = (CareerRole)save.Role, Config = config, World = save.World, Season = save.Season };
 
         /// <summary>On to the next season, once this one is over.</summary>
-        public void NextSeason() => Season = SeasonEngine.Rollover(World, Season, Seed, Rules, Squad, null, new[] { Club });
+        public void NextSeason() => NextSeason(null);
+
+        internal void NextSeason(Action<double, double>? observedPurchase) => Season = SeasonEngine.Rollover(World, Season, Seed, Rules, Squad, null, new[] { Club }, observedPurchase);
     }
 }
