@@ -76,6 +76,48 @@ namespace Eleven.Simulation.Tests
         }
 
         [Fact]
+        public void Assignments_learn_over_elapsed_days_and_survive_a_world_save()
+        {
+            CareerSession s = Start();
+            Club buyer = s.World.Clubs.Single(c => c.Id == s.Club);
+            Player[] targets = s.World.Players.Where(p => p.ClubId != buyer.Id && p.Positions[0] == Position.Striker).Take(4).ToArray();
+            foreach (Player target in targets.Take(3)) Assert.True(Scouting.Assign(buyer, target));
+            Assert.False(Scouting.Assign(buyer, targets[3]));
+            Scouting.Pass(s.World, 7);
+            Assert.Equal(35, buyer.ScoutKnowledge[targets[0].Id]);
+            buyer.ScoutAssignments.Remove(targets[0].Id);
+            Scouting.Pass(s.World, 21);
+            Assert.Equal(35, buyer.ScoutKnowledge[targets[0].Id]);
+            Assert.Equal(140, buyer.ScoutKnowledge[targets[1].Id]);
+            var row = CareerMarket.Rows(s, Position.Striker, false).Single(r => r.PlayerId == targets[1].Id);
+            Assert.Equal(Development.Level(targets[1]), row.Level);
+            byte[] saved = WorldCodec.Encode(s.World);
+            World loaded = WorldCodec.Decode(saved);
+            Club restored = loaded.Clubs.Single(c => c.Id == buyer.Id);
+            Assert.Equal(buyer.ScoutKnowledge.ToArray(), restored.ScoutKnowledge.ToArray());
+            Assert.Equal(buyer.ScoutAssignments.ToArray(), restored.ScoutAssignments.ToArray());
+            Assert.Equal(saved, WorldCodec.Encode(loaded));
+        }
+
+        [Fact]
+        public void Simulating_a_fixture_builds_knowledge_only_of_opponents_who_appeared()
+        {
+            CareerSession s = Start();
+            Club buyer = s.World.Clubs.Single(c => c.Id == s.Club);
+            var fixture = SeasonEngine.Next(s.Season, s.Rules).Single(f => f.Home == buyer.Id || f.Away == buyer.Id);
+            int opponent = fixture.Home == buyer.Id ? fixture.Away : fixture.Home;
+            s.Simulate();
+            Assert.NotEmpty(buyer.ScoutKnowledge);
+            Assert.All(buyer.ScoutKnowledge, entry =>
+            {
+                Assert.Equal(14, entry.Value);
+                Assert.Equal(opponent, s.World.Players.Single(p => p.Id == entry.Key).ClubId);
+            });
+            Assert.Contains(s.World.Players, p => p.ClubId == opponent && !buyer.ScoutKnowledge.ContainsKey(p.Id));
+            Assert.All(s.World.Clubs.Where(c => c.Id != buyer.Id), c => Assert.Empty(c.ScoutKnowledge));
+        }
+
+        [Fact]
         public void The_budget_filter_includes_the_exact_fee_and_weekly_wage_and_excludes_either_shortfall()
         {
             CareerSession s = Start();

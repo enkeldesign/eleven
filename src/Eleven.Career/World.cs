@@ -53,6 +53,10 @@ namespace Eleven.Career
         /// <summary>Manual decisions on this club's expiring contracts, ordered by footballer id for saving.</summary>
         public SortedDictionary<int, ContractChoice> ContractChoices = new SortedDictionary<int, ContractChoice>();
 
+        // Units of 1/140: a day of scouting adds 5, an opponent appearance adds 14.
+        public SortedDictionary<int, int> ScoutKnowledge = new SortedDictionary<int, int>();
+        public SortedSet<int> ScoutAssignments = new SortedSet<int>();
+
         public List<TransferBid> Shortlist = new List<TransferBid>();
 
         /// <summary>Owned footballers the manager offers for sale at value, ordered by id for saving.</summary>

@@ -16,6 +16,10 @@ namespace Eleven.Career
 
     public static class Scouting
     {
+        public static bool Assign(Club observer, Player target) => false;
+
+        public static void Pass(World world, int days) { }
+
         public static (double Level, double Low, double High) Seen(World world, Club observer, Player target, double knowledge, ScoutingRules? rules = null)
         {
             double level = Development.Level(target);
