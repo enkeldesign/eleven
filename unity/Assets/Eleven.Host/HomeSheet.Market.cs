@@ -145,7 +145,7 @@ namespace Eleven.Host
                     details.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                     editor.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
                     if (open) details.schedule.Execute(() => _marketScroll.ScrollTo(details));
-                    if (_trace) Log($"ELEVEN market details player={quote.PlayerId} open={(open ? 1 : 0)}");
+                    if (_trace) Log($"ELEVEN market details player={quote.PlayerId} open={(open ? 1 : 0)} {details.text.Split('\n')[0]}");
                 });
                 row.Body.style.alignItems = Align.Stretch;
                 row.Body.style.paddingTop = row.Body.style.paddingBottom = Spacing.Xs;
