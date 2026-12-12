@@ -72,6 +72,8 @@ namespace Eleven.Simulation.Tests
             Assert.Equal("Training: Normal.", CareerHub.TrainingLine(s));
             Assert.Equal(TrainingIntensity.Hard, s.CycleTraining());
             Assert.Equal("Training: Hard. Faster development, slower recovery, more injuries.", CareerHub.TrainingLine(s));
+            Assert.Equal("Assistant", s.CycleTraining().ToString());
+            Assert.StartsWith("Training: Assistant", CareerHub.TrainingLine(s));
             Assert.Equal(TrainingIntensity.Auto, s.CycleTraining());
             Assert.Equal(TrainingIntensity.Auto, mine.Training);
         }
