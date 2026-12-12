@@ -78,6 +78,40 @@ namespace Eleven.Simulation.Tests
             Assert.Equal(TrainingIntensity.Auto, mine.Training);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_saved_assignment_applies_the_previewed_workload_after_a_played_or_simulated_match(bool played)
+        {
+            CareerSession delegated = New(0x219), manual = New(0x219);
+            Club mine = delegated.World.Clubs.Single(c => c.Id == delegated.Club);
+            mine.Training = TrainingIntensity.Assistant;
+            foreach (CareerSession s in new[] { delegated, manual })
+                foreach (Player p in s.World.Players.Where(p => p.ClubId == s.Club)) p.Fitness = 60;
+
+            byte[] saved = SaveCodec.Encode(delegated.ToSave(1));
+            string advice = CareerHub.AssistantTrainingLine(delegated);
+            Assert.Contains("recommends Light", advice);
+            Assert.Contains("days to recover", advice);
+            Assert.Equal(saved, SaveCodec.Encode(delegated.ToSave(1)));
+            delegated = CareerSession.FromSave(SaveCodec.Decode(saved), Config);
+            Assert.Equal(advice, CareerHub.AssistantTrainingLine(delegated));
+            Club other = manual.World.Clubs.Single(c => c.Id == manual.Club);
+            other.Training = delegated.AssistantTraining()!.Value.Intensity;
+            foreach (CareerSession s in new[] { delegated, manual })
+            {
+                if (played)
+                    s.Finish(s.Next()!, new MatchResult(1, 2, 0, 0, 60, 120, System.Array.Empty<ResultGoal>(), 0));
+                else
+                    s.Simulate();
+            }
+
+            other.Training = TrainingIntensity.Assistant;
+            Assert.Equal(WorldCodec.Encode(manual.World), WorldCodec.Encode(delegated.World));
+            Assert.Equal(TrainingIntensity.Auto, delegated.CycleTraining());
+            Assert.Equal(TrainingIntensity.Light, delegated.CycleTraining());
+        }
+
         [Fact]
         public void The_measurement_puts_the_intensities_against_each_other()
         {

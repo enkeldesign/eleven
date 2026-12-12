@@ -90,6 +90,9 @@ namespace Eleven.Career
         Light = 1,
         Normal = 2,
         Hard = 3,
+
+        /// <summary>The club assistant proposes the workload again each matchday (#219).</summary>
+        Assistant = 4,
     }
 
     /// <summary>A footballer: identity, positions, attributes (<see cref="PlayerAttributes"/>) and condition.</summary>

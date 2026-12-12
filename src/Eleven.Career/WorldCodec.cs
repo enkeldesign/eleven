@@ -15,7 +15,7 @@ namespace Eleven.Career
     public static class WorldCodec
     {
         public const int Magic = 0x454C5744; // "ELWD"
-        public const int FormatVersion = 13;
+        public const int FormatVersion = 14;
         private const byte ListedForSale = 3, ShortlistBid = 4;
 
         /// <summary>Format 1 (#157), read as format 2 with nobody banned or cautioned.</summary>
@@ -538,7 +538,7 @@ namespace Eleven.Career
                     int id = r.ReadInt32();
                     Club c = world.Clubs.Find(x => x.Id == id) ?? throw new FormatException($"Training for club {id}, which isn't in the world.");
                     byte t = r.ReadByte();
-                    if (!Enum.IsDefined(typeof(TrainingIntensity), (TrainingIntensity)t)) throw new FormatException($"Club {id}'s training {t} is unknown.");
+                    if (t > (byte)(version >= 14 ? TrainingIntensity.Assistant : TrainingIntensity.Hard)) throw new FormatException($"Club {id}'s training {t} is unknown.");
                     c.Training = (TrainingIntensity)t;
                 }
             }

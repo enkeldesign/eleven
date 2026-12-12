@@ -371,7 +371,9 @@ namespace Eleven.Host
             string review = CareerHub.ReviewLine(s);
             _hubReview.text = review;
             _hubReview.style.display = review.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            _hubTraining.text = CareerHub.TrainingLine(s);
+            string advice = CareerHub.AssistantTrainingLine(s);
+            _hubTraining.text = CareerHub.TrainingLine(s) + (advice.Length > 0 ? "\n" + advice : "");
+            Relabel(_hubTrain, s.NextTraining == Eleven.Career.TrainingIntensity.Assistant ? "Delegate training" : $"Train: {s.NextTraining}");
             _hubFinance.text = CareerHub.FinanceLine(s);
             _hubBoard.text = CareerHub.BoardLine(s);
             string contracts = CareerHub.ContractLine(s);
@@ -474,13 +476,15 @@ namespace Eleven.Host
         }
 
         // SQUAD on the hub (#179): your squad's rows, nobody chosen.
-        // Training (#196): Auto, Light, Normal, Hard and round again; the line says what it does.
+        // Select the training setting named on the button before advancing the matchday.
         private void HubTraining()
         {
             CareerSession s = Career();
             if (s == null) return;
             Log(FormattableString.Invariant($"ELEVEN hub action Training to={s.CycleTraining()}"));
             RefreshHub();
+            _reported = false;
+            _scrim.schedule.Execute(Report).StartingIn(100);
         }
 
         private void ShowSquad()
@@ -653,7 +657,7 @@ namespace Eleven.Host
             if (s == null) return;
             int played = s.Table().Find(r => r.Club == s.Club)?.Played ?? 0;
             Log(FormattableString.Invariant(
-                $"ELEVEN hub shown via={_via} season={s.Season.Number} matchday={s.Season.Matchday + 1} played={played} action={CareerHub.Action(s)} primary={at(_hubPrimary)} simulate={at(_hubSimulate)} home={at(_hubHome)} save={at(_hubSave)} squad={at(_hubSquad)} market={at(_hubMarket)}"));
+                $"ELEVEN hub shown via={_via} season={s.Season.Number} matchday={s.Season.Matchday + 1} played={played} action={CareerHub.Action(s)} primary={at(_hubPrimary)} simulate={at(_hubSimulate)} home={at(_hubHome)} save={at(_hubSave)} squad={at(_hubSquad)} market={at(_hubMarket)} train={at(_hubTrain)} nextTraining={s.NextTraining}"));
         }
     }
 }

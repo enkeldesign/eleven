@@ -55,6 +55,9 @@ namespace Eleven.Simulation.Randomness
 
         /// <summary>A club's scouting error for one footballer (#207), independent of matches and visits.</summary>
         Scouting = 17,
+
+        /// <summary>A club assistant's fixed profile, keyed by career seed and club (#219).</summary>
+        Assistant = 18,
     }
 
     /// <summary>

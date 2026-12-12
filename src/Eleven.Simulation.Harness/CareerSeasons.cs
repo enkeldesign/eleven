@@ -111,7 +111,12 @@ namespace Eleven.Simulation.Harness
             var growth = new Dictionary<int, double>();
             foreach (Club c in world.Clubs)
             {
-                TrainingIntensity t = c.Training != TrainingIntensity.Auto ? c.Training : Training.Choose(kickOff[c.Id], gap, training);
+                TrainingIntensity t = c.Training switch
+                {
+                    TrainingIntensity.Auto => Training.Choose(kickOff[c.Id], gap, training),
+                    TrainingIntensity.Assistant => Training.Assistant(world.Seed, c.Id, kickOff[c.Id], gap, training).Intensity,
+                    _ => c.Training,
+                };
                 intensity[c.Id] = t;
                 growth[c.Id] = Training.Of((training ?? TrainingRules.Reference).Growth, t);
             }

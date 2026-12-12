@@ -542,6 +542,18 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       if (!first) throw new Error('no hub');
       await page.screenshot({ path: `${outDir}/${name}-hub.png` }).catch(() => {});
 
+      // Choose the assistant and take training back before the first match.
+      const trainingControl = /ELEVEN hub shown .* train=(\d+),(\d+) nextTraining=(\w+)/;
+      let training = lastLog(trainingControl);
+      for (const setting of ['Light', 'Normal', 'Hard', 'Assistant', 'Auto']) {
+        if (training?.[3] !== setting) throw new Error(`Missing training action for ${setting}`);
+        const since = logs.length;
+        await tap(point(training, 1));
+        const changed = await waitForLog(new RegExp('ELEVEN hub action Training to=' + setting), 5000, since);
+        check(`Training action selects ${setting}`, !!changed, short(changed?.match));
+        training = (await waitForLog(trainingControl, 5000, since))?.match;
+      }
+
       // #210: browse without advancing the career. A keyboard selects a position,
       // the next page exposes another player's terms, and the fee/wage filter also works by touch.
       const marketButton = /ELEVEN hub shown .* market=(\d+),(\d+)/;

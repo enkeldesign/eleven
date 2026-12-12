@@ -410,7 +410,7 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_contracts_free_agents_and_the_turns_moves_and_a_format_9_world_reads_them_by_the_rules()
         {
             (World w, _) = New();
-            Assert.Equal(13, WorldCodec.FormatVersion);
+            Assert.Equal(14, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 9 is format 10 less its section: each footballer's contract and free season, and the turn's moves.
