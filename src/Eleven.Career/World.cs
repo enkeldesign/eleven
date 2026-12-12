@@ -30,6 +30,11 @@ namespace Eleven.Career
         public List<Transfer> LastTransfers = new List<Transfer>();
     }
 
+    public sealed class TransferBid
+    {
+        public int PlayerId, MaximumFee, ReleaseIfFull;
+    }
+
     /// <summary>A club: its identity, division and squad (the ids of its players).</summary>
     public sealed class Club
     {
@@ -47,6 +52,8 @@ namespace Eleven.Career
 
         /// <summary>Manual decisions on this club's expiring contracts, ordered by footballer id for saving.</summary>
         public SortedDictionary<int, ContractChoice> ContractChoices = new SortedDictionary<int, ContractChoice>();
+
+        public List<TransferBid> Shortlist = new List<TransferBid>();
 
         /// <summary>Owned footballers the manager offers for sale at value, ordered by id for saving.</summary>
         public SortedSet<int> TransferList = new SortedSet<int>();

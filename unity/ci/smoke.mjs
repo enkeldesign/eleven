@@ -583,6 +583,29 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       check('A player opens his contract and price details', details?.match[1] === nextPage.id, details?.match[0] ?? 'none');
       const submitted = await waitForLog(/ELEVEN market submit player=(\d+) ring=Flex/, 5_000, sinceMarket);
       check('Keyboard activation after touch paging shows focus on that player', submitted?.match[1] === nextPage.id, submitted?.match[0] ?? 'none');
+      const bidStart = logs.length;
+      await page.keyboard.press('Tab');
+      const feeFocus = await waitForLog(new RegExp('ELEVEN fee focus player=' + nextPage.id + ' ring=Flex'), 5000, bidStart);
+      if (!feeFocus) throw new Error('Maximum fee did not take visible keyboard focus');
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('3217');
+      let saveFocused = false;
+      for (let step = 0; step < 4 && !saveFocused; step++) {
+        await page.keyboard.press('Tab');
+        saveFocused = !!(await waitForLog(new RegExp('ELEVEN bid focus player=' + nextPage.id + ' ring=Flex'), 500, bidStart));
+      }
+      check('Bid editor reaches Save bid with a visible keyboard ring', saveFocused, nextPage.id);
+      if (!saveFocused) throw new Error('Save bid did not take focus');
+      await page.keyboard.press('Enter');
+      const savedBid = await waitForLog(new RegExp('ELEVEN bid saved player=' + nextPage.id + ' limit=3217 count=1'), 5000, bidStart);
+      check('Save bid keeps the exact edited fee limit', !!savedBid, short(savedBid?.match));
+      await page.keyboard.press('Tab');
+      const removePoint = (await waitForLog(new RegExp('ELEVEN remove bid player=' + nextPage.id + ' at=(-?\\d+,-?\\d+) minTarget=([\\d.]+)'), 5000, bidStart))?.match;
+      if (!removePoint) throw new Error('Remove bid did not take keyboard focus');
+      check('Expanded bid controls meet the 44 pt target', Number(removePoint[2]) >= 43.9, short(removePoint));
+      await tap(marketPoint(removePoint[1]));
+      const removedBid = await waitForLog(new RegExp('ELEVEN bid removed player=' + nextPage.id + ' count=0'), 5000, bidStart);
+      check('Remove bid clears the same target', !!removedBid, short(removedBid?.match));
       await page.screenshot({ path: `${outDir}/${name}-market.png` });
       sinceMarket = logs.length;
       await page.keyboard.press('Escape');

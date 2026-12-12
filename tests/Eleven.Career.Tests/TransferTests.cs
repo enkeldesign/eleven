@@ -220,6 +220,87 @@ namespace Eleven.Career.Tests
             Assert.Equal(saved, WorldCodec.Encode(loaded));
         }
 
+        [Theory]
+        [InlineData(TransferWindow.MidSeason)]
+        [InlineData(TransferWindow.PreSeason)]
+        public void A_managed_club_buys_the_first_eligible_bid_at_the_live_price(TransferWindow window)
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs[0]);
+            Poor(w, buyer);
+            Club seller = w.Clubs[1];
+            var targets = SquadOf(w, seller).Where(p => p.Positions[0] == Position.CentreBack).Take(3).ToList();
+            foreach (Player target in targets) seller.TransferList.Add(target.Id);
+            int fee = checked((int)Transfers.Value(targets[1], seller.Division));
+            buyer.Shortlist.Add(new TransferBid { PlayerId = targets[0].Id, MaximumFee = 1 });
+            buyer.Shortlist.Add(new TransferBid { PlayerId = targets[1].Id, MaximumFee = fee + 10 });
+            buyer.Shortlist.Add(new TransferBid { PlayerId = targets[2].Id, MaximumFee = int.MaxValue });
+            byte[] save = WorldCodec.Encode(w);
+            w = WorldCodec.Decode(save);
+            buyer = w.Clubs.Single(c => c.Id == buyer.Id);
+            Assert.Equal(targets.Select(p => p.Id), buyer.Shortlist.Select(b => b.PlayerId));
+            long balance = buyer.Balance;
+            Transfer signed = Assert.Single(Transfers.Window(w, 1, window, excluded: new[] { buyer.Id }));
+            Assert.Equal((targets[1].Id, (long)fee), (signed.PlayerId, signed.Fee));
+            Assert.Equal(balance - fee, buyer.Balance);
+            Assert.Equal(new[] { targets[0].Id, targets[2].Id }, buyer.Shortlist.Select(b => b.PlayerId));
+        }
+
+        [Fact]
+        public void A_bid_can_be_repriced_in_place_but_a_sixth_target_is_refused()
+        {
+            (World w, _) = New();
+            Club buyer = w.Clubs[0];
+            var targets = SquadOf(w, w.Clubs[1]).Take(6).ToList();
+            foreach (Player target in targets.Take(5)) Assert.True(Transfers.SetBid(buyer, target, 100));
+            Assert.False(Transfers.SetBid(buyer, targets[5], 100));
+            Assert.True(Transfers.SetBid(buyer, targets[1], 120));
+            Assert.Equal(targets[1].Id, buyer.Shortlist[1].PlayerId);
+            Assert.Equal(120, buyer.Shortlist[1].MaximumFee);
+            Assert.False(Transfers.SetBid(buyer, targets[1], 0));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_shortlist_purchase_must_fit_both_the_balance_and_wage_budget(bool shortOfCash)
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs[0]);
+            Poor(w, buyer);
+            Club seller = w.Clubs[1];
+            Player target = SquadOf(w, seller).First(p => p.Positions[0] == Position.CentreBack);
+            Assert.True(Transfers.SetBid(buyer, target, int.MaxValue));
+            if (shortOfCash) buyer.Balance = Transfers.Asking(w, seller, target) - 1;
+            else buyer.LastSeason.Amounts[(int)LedgerLine.Broadcasting] = 1;
+            long cash = buyer.Balance;
+            Assert.Empty(Transfers.Window(w, 1, TransferWindow.MidSeason, excluded: new[] { buyer.Id }));
+            Assert.Equal(cash, buyer.Balance);
+            Assert.Single(buyer.Shortlist);
+        }
+
+        [Fact]
+        public void A_full_club_only_releases_its_named_player_for_a_completed_bid()
+        {
+            (World w, _) = New();
+            (Club buyer, Player gone) = Buyer(w, w.Clubs[0]);
+            gone.ContractYears = 1;
+            buyer.Squad.Add(gone.Id);
+            w.Players.Add(gone);
+            Poor(w, buyer);
+            Club seller = w.Clubs[1];
+            Player target = SquadOf(w, seller).First(p => p.Positions[0] == Position.CentreBack);
+            var bid = new TransferBid { PlayerId = target.Id, MaximumFee = 1, ReleaseIfFull = gone.Id };
+            buyer.Shortlist.Add(bid);
+            Assert.Empty(Transfers.Window(w, 1, TransferWindow.MidSeason, excluded: new[] { buyer.Id }));
+            Assert.Equal(buyer.Id, gone.ClubId);
+            bid.MaximumFee = int.MaxValue;
+            Assert.Single(Transfers.Window(w, 1, TransferWindow.MidSeason, excluded: new[] { buyer.Id }));
+            Assert.Equal(0, gone.ClubId);
+            Assert.Equal(WorldGenerator.SquadSize, buyer.Squad.Count);
+            Assert.Equal(buyer.Id, target.ClubId);
+        }
+
         [Fact]
         public void A_buyer_without_the_balance_or_the_budget_or_the_room_buys_none_and_the_humans_club_is_out_of_it()
         {

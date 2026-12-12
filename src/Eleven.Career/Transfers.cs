@@ -105,6 +105,34 @@ namespace Eleven.Career
             return Math.Max(1, (long)Math.Round(value));
         }
 
+        public const int ShortlistLimit = 5;
+
+        /// <summary>Append a new bid or revise its limit without losing its place.</summary>
+        public static bool SetBid(Club buyer, Player target, int maximum)
+        {
+            if (maximum < 1 || target.ClubId == buyer.Id || target.ClubId == 0 || target.ContractYears < 1) return false;
+            TransferBid? bid = buyer.Shortlist.Find(b => b.PlayerId == target.Id);
+            if (bid == null)
+            {
+                if (buyer.Shortlist.Count >= ShortlistLimit) return false;
+                bid = new TransferBid { PlayerId = target.Id };
+                buyer.Shortlist.Add(bid);
+            }
+            bid.MaximumFee = maximum;
+            return true;
+        }
+
+        internal static void ClearBidsForDepartures(World world, HashSet<int> gone)
+        {
+            if (gone.Count == 0) return;
+            foreach (Club club in world.Clubs)
+            {
+                club.Shortlist.RemoveAll(b => gone.Contains(b.PlayerId));
+                foreach (TransferBid bid in club.Shortlist)
+                    if (gone.Contains(bid.ReleaseIfFull)) bid.ReleaseIfFull = 0;
+            }
+        }
+
         /// <summary>The fee his club asks: his value, more if it wants him (#201).</summary>
         public static long Asking(World world, Club seller, Player p, TransferRules? rules = null) =>
             Quote(world, seller, p, seller.Division, seller.TransferList.Contains(p.Id), rules).Asking;
@@ -236,29 +264,66 @@ namespace Eleven.Career
 
                     if (best == null) break;
                     Club from = clubs[best.ClubId];
-                    if (leaving != null)
-                    {
-                        leaving.ClubId = 0;
-                        leaving.FreeSince = season;
-                        leaving.ContractYears = 0;
-                        Development.Leave(buyer, new HashSet<int> { leaving.Id });
-                        world.LastMoves.Add(new ContractMove { PlayerId = leaving.Id, From = buyer.Id, To = 0, FirstName = leaving.FirstName, LastName = leaving.LastName });
-                    }
+                    if (leaving != null) Release(buyer, leaving);
 
-                    long value = Value(best, Div(from), rules);
-                    Finance.Book(buyer, LedgerLine.Transfers, -bestFee);
-                    Finance.Book(from, LedgerLine.Transfers, bestFee);
-                    Development.Leave(from, new HashSet<int> { best.Id });
-                    best.ClubId = buyer.Id;
-                    best.Wage = Finance.Wage(best, d);
-                    best.ContractYears = Contracts.RenewYears(best.Age);
-                    buyer.Squad.Add(best.Id);
-                    listed.Remove(best.Id);
-                    made.Add(new Transfer { PlayerId = best.Id, From = from.Id, To = buyer.Id, Season = season, Fee = bestFee, Value = value, Window = window, FirstName = best.FirstName, LastName = best.LastName });
+                    Complete(buyer, from, best, bestFee);
+                }
+            }
+
+            // Resolve managed bids after outbound sales so a sale can open the squad place.
+            foreach (Club buyer in order)
+            {
+                if (!Out(buyer.Id) || buyer.Shortlist.Count == 0) continue;
+                long wageRoom = Finance.WageBudget(world, buyer, division: Div(buyer)) - Finance.WageBill(world, buyer);
+                foreach (TransferBid bid in buyer.Shortlist)
+                {
+                    Player? target = world.Players.Find(p => p.Id == bid.PlayerId);
+                    if (target == null || target.ContractYears < 1 || target.ClubId == buyer.Id || !clubs.TryGetValue(target.ClubId, out Club? seller)) continue;
+                    Position at = target.Positions[0];
+                    if (Count(seller) <= rules.SquadMinimum || Count(seller, at) <= (at == Position.Goalkeeper ? 2 : 1)) continue;
+                    long fee = Quote(world, seller, target, Div(seller), listed.Contains(target.Id), rules).Asking;
+                    Player? release = null;
+                    if (Count(buyer) >= WorldGenerator.SquadSize)
+                    {
+                        release = world.Players.Find(p => p.Id == bid.ReleaseIfFull && p.ClubId == buyer.Id
+                            && (p.ContractYears == 1 || window == TransferWindow.PreSeason));
+                        if (release == null) continue;
+                    }
+                    if (fee > bid.MaximumFee || fee > buyer.Balance || Finance.Wage(target, Div(buyer)) > wageRoom + (release?.Wage ?? 0)) continue;
+                    if (release != null) Release(buyer, release);
+                    Complete(buyer, seller, target, fee);
+                    break;
                 }
             }
 
             return made;
+
+            void Release(Club club, Player player)
+            {
+                player.ClubId = 0;
+                player.FreeSince = season;
+                player.ContractYears = 0;
+                var gone = new HashSet<int> { player.Id };
+                Development.Leave(club, gone);
+                ClearBidsForDepartures(world, gone);
+                world.LastMoves.Add(new ContractMove { PlayerId = player.Id, From = club.Id, To = 0, FirstName = player.FirstName, LastName = player.LastName });
+            }
+
+            void Complete(Club buyer, Club from, Player best, long bestFee)
+            {
+                long value = Value(best, Div(from), rules);
+                Finance.Book(buyer, LedgerLine.Transfers, -bestFee);
+                Finance.Book(from, LedgerLine.Transfers, bestFee);
+                var gone = new HashSet<int> { best.Id };
+                Development.Leave(from, gone);
+                ClearBidsForDepartures(world, gone);
+                best.ClubId = buyer.Id;
+                best.Wage = Finance.Wage(best, Div(buyer));
+                best.ContractYears = Contracts.RenewYears(best.Age);
+                buyer.Squad.Add(best.Id);
+                listed.Remove(best.Id);
+                made.Add(new Transfer { PlayerId = best.Id, From = from.Id, To = buyer.Id, Season = season, Fee = bestFee, Value = value, Window = window, FirstName = best.FirstName, LastName = best.LastName });
+            }
         }
 
         /// <summary>The explicit offers and the automatic listings of over-budget clubs, using the division for this window.</summary>
