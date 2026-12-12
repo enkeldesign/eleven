@@ -87,7 +87,7 @@ namespace Eleven.Simulation.Tests
             Club mine = delegated.World.Clubs.Single(c => c.Id == delegated.Club);
             mine.Training = TrainingIntensity.Assistant;
             foreach (CareerSession s in new[] { delegated, manual })
-                foreach (Player p in s.World.Players.Where(p => p.ClubId == s.Club)) p.Fitness = 60;
+                foreach (Player p in s.World.Players.Where(p => p.ClubId == s.Club)) p.Fitness = 85;
 
             byte[] saved = SaveCodec.Encode(delegated.ToSave(1));
             string advice = CareerHub.AssistantTrainingLine(delegated);
@@ -97,7 +97,9 @@ namespace Eleven.Simulation.Tests
             delegated = CareerSession.FromSave(SaveCodec.Decode(saved), Config);
             Assert.Equal(advice, CareerHub.AssistantTrainingLine(delegated));
             Club other = manual.World.Clubs.Single(c => c.Id == manual.Club);
-            other.Training = delegated.AssistantTraining()!.Value.Intensity;
+            TrainingAdvice plan = delegated.AssistantTraining()!.Value;
+            Assert.NotEqual(Training.Choose(85, plan.Days), plan.Intensity);
+            other.Training = plan.Intensity;
             foreach (CareerSession s in new[] { delegated, manual })
             {
                 if (played)
