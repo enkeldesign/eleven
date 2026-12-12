@@ -542,6 +542,45 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       if (!first) throw new Error('no hub');
       await page.screenshot({ path: `${outDir}/${name}-hub.png` }).catch(() => {});
 
+      // Choose the assistant and take training back before the first match.
+      const trainingControl = /ELEVEN hub shown .* train=(\d+),(\d+) nextTraining=(\w+)/;
+      const adviceView = /ELEVEN training view start=(-?\d+) end=(-?\d+) height=(\d+)/;
+      let top;
+      for (let i = 0; i < 10 && !top; i++) {
+        const since = logs.length;
+        await page.keyboard.press('Tab');
+        top = (await waitForLog(adviceView, 500, since))?.match;
+      }
+      check('Focusing Training reveals the start of the plan', !!top && Number(top[1]) >= -1 && Number(top[1]) < Number(top[3]), short(top));
+      if (!top) throw new Error('Keyboard could not reach Training');
+      // Move the first line above the fold, leave the footer action, and revisit by keyboard.
+      const fromScroll = logs.length;
+      await page.keyboard.press('PageDown');
+      const clipped = (await waitForLog(adviceView, 3000, fromScroll))?.match;
+      check('The short viewport can clip the training setting', !!clipped && Number(clipped[1]) < -1, short(clipped));
+      await page.keyboard.press('Shift+Tab');
+      const fromFocus = logs.length;
+      await page.keyboard.press('Tab');
+      top = (await waitForLog(adviceView, 3000, fromFocus))?.match;
+      if (!top || Number(top[1]) < -1 || Number(top[1]) >= Number(top[3])) throw new Error('Returning to Training left its setting off-screen');
+      let extent = top;
+      while (Number(extent[2]) > Number(extent[3]) + 1) {
+        const since = logs.length;
+        await page.keyboard.press('PageDown');
+        const next = (await waitForLog(adviceView, 3000, since))?.match;
+        if (!next || Number(next[2]) >= Number(extent[2])) throw new Error('Keyboard could not reveal the rest of the plan');
+        extent = next;
+      }
+      let training = lastLog(trainingControl);
+      for (const setting of ['Light', 'Normal', 'Hard', 'Assistant', 'Auto']) {
+        if (training?.[3] !== setting) throw new Error(`Missing training action for ${setting}`);
+        const since = logs.length;
+        await tap(point(training, 1));
+        const changed = await waitForLog(new RegExp('ELEVEN hub action Training to=' + setting), 5000, since);
+        check(`Training action selects ${setting}`, !!changed, short(changed?.match));
+        training = (await waitForLog(trainingControl, 5000, since))?.match;
+      }
+
       // #210: browse without advancing the career. A keyboard selects a position,
       // the next page exposes another player's terms, and the fee/wage filter also works by touch.
       const marketButton = /ELEVEN hub shown .* market=(\d+),(\d+)/;

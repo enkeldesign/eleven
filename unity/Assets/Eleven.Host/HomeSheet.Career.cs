@@ -72,6 +72,7 @@ namespace Eleven.Host
 
         // Your club's training (#196): its line, and the action that cycles it.
         private Label _hubTraining;
+        private ScrollView _hubScroll;
 
         // Your club's money (#198): its balance, wages and wage budget.
         private Label _hubFinance;
@@ -156,7 +157,7 @@ namespace Eleven.Host
 
             // The hub: the matchday, the standing, the next fixture, the table and the results.
             _hubPage = Page("Hub page", "Season");
-            ScrollView hub = UiKit.MakeScroll();
+            ScrollView hub = _hubScroll = UiKit.MakeScroll();
             hub.style.flexShrink = 1;
             hub.style.minHeight = 0;
             _hubPage.Content.Add(hub);
@@ -229,6 +230,14 @@ namespace Eleven.Host
             _hubSquad = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Squad", ShowSquad);
             _hubMarket = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Transfer market", OpenMarket, "Market");
             _hubTrain = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, "Training", HubTraining);
+            _hubTrain.Element.RegisterCallback<FocusInEvent>(_ => RevealTraining());
+            _hubTrain.Element.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode != KeyCode.PageDown && e.keyCode != KeyCode.PageUp) return;
+                float step = _hubScroll.contentViewport.layout.height * 0.8f;
+                ScrollTraining(e.keyCode == KeyCode.PageDown ? step : -step);
+                e.StopPropagation();
+            });
             _hubPrimary = UiKit.MakeAction(_ui, _theme, ActionRole.Primary, "Play", HubPrimary);
             _hubPage.Actions.Add(_hubHome.Element);
             _hubPage.Actions.Add(_hubSave.Element);
@@ -371,7 +380,9 @@ namespace Eleven.Host
             string review = CareerHub.ReviewLine(s);
             _hubReview.text = review;
             _hubReview.style.display = review.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            _hubTraining.text = CareerHub.TrainingLine(s);
+            string advice = CareerHub.AssistantTrainingLine(s);
+            _hubTraining.text = CareerHub.TrainingLine(s) + (advice.Length > 0 ? "\n" + advice : "");
+            Relabel(_hubTrain, s.NextTraining == Eleven.Career.TrainingIntensity.Assistant ? "Delegate training" : $"Train: {s.NextTraining}");
             _hubFinance.text = CareerHub.FinanceLine(s);
             _hubBoard.text = CareerHub.BoardLine(s);
             string contracts = CareerHub.ContractLine(s);
@@ -474,13 +485,33 @@ namespace Eleven.Host
         }
 
         // SQUAD on the hub (#179): your squad's rows, nobody chosen.
-        // Training (#196): Auto, Light, Normal, Hard and round again; the line says what it does.
+        // The training action stays in the footer. Bring the plan it controls into view, and
+        // allow a keyboard reader to page through it when text scaling makes it taller than the viewport.
+        private void RevealTraining()
+        {
+            ScrollTraining(_hubTraining.worldBound.yMin - _hubScroll.contentViewport.worldBound.yMin);
+        }
+
+        private void ScrollTraining(float delta)
+        {
+            _hubScroll.scrollOffset += new Vector2(0, delta);
+            if (_trace) _hubScroll.schedule.Execute(() =>
+            {
+                Rect plan = _hubTraining.worldBound, view = _hubScroll.contentViewport.worldBound;
+                Log(FormattableString.Invariant($"ELEVEN training view start={plan.yMin - view.yMin:F0} end={plan.yMax - view.yMin:F0} height={view.height:F0}"));
+            });
+        }
+
+        // Select the training setting named on the button before advancing the matchday.
         private void HubTraining()
         {
             CareerSession s = Career();
             if (s == null) return;
             Log(FormattableString.Invariant($"ELEVEN hub action Training to={s.CycleTraining()}"));
             RefreshHub();
+            _hubScroll.schedule.Execute(RevealTraining);
+            _reported = false;
+            _scrim.schedule.Execute(Report).StartingIn(100);
         }
 
         private void ShowSquad()
@@ -653,7 +684,7 @@ namespace Eleven.Host
             if (s == null) return;
             int played = s.Table().Find(r => r.Club == s.Club)?.Played ?? 0;
             Log(FormattableString.Invariant(
-                $"ELEVEN hub shown via={_via} season={s.Season.Number} matchday={s.Season.Matchday + 1} played={played} action={CareerHub.Action(s)} primary={at(_hubPrimary)} simulate={at(_hubSimulate)} home={at(_hubHome)} save={at(_hubSave)} squad={at(_hubSquad)} market={at(_hubMarket)}"));
+                $"ELEVEN hub shown via={_via} season={s.Season.Number} matchday={s.Season.Matchday + 1} played={played} action={CareerHub.Action(s)} primary={at(_hubPrimary)} simulate={at(_hubSimulate)} home={at(_hubHome)} save={at(_hubSave)} squad={at(_hubSquad)} market={at(_hubMarket)} train={at(_hubTrain)} nextTraining={s.NextTraining}"));
         }
     }
 }

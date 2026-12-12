@@ -88,6 +88,40 @@ namespace Eleven.Career.Tests
         }
 
         [Fact]
+        public void Assistants_differ_by_coaching_and_philosophy_and_allow_for_short_weeks()
+        {
+            var rules = TrainingRules.Reference;
+            TrainingAdvice Advice(int coaching, bool development, double condition, int days = 7) =>
+                new TrainingAdvice(coaching, development, condition, days, rules);
+            Assert.Equal(TrainingIntensity.Light, Advice(20, true, 76).Intensity);
+            Assert.Equal(TrainingIntensity.Light, Advice(1, true, 84).Intensity);
+            Assert.Equal(TrainingIntensity.Normal, Advice(20, true, 84).Intensity);
+            Assert.Equal(TrainingIntensity.Hard, Advice(20, true, 95).Intensity);
+            Assert.Equal(TrainingIntensity.Normal, Advice(20, false, 95).Intensity);
+            Assert.Equal(TrainingIntensity.Normal, Advice(20, true, 100, 3).Intensity);
+        }
+
+        [Fact]
+        public void Format_13_reads_its_existing_training_but_rejects_an_assistant_assignment()
+        {
+            (World w, _) = New();
+            byte[] Prior()
+            {
+                byte[] bytes = WorldCodec.Encode(w);
+                var prior = new CanonicalWriter(bytes.Length);
+                prior.WriteBytes(bytes[..4]);
+                prior.WriteInt32(13);
+                prior.WriteBytes(bytes[8..]);
+                return prior.ToArray();
+            }
+
+            w.Clubs[0].Training = TrainingIntensity.Hard;
+            Assert.Equal(TrainingIntensity.Hard, WorldCodec.Decode(Prior()).Clubs[0].Training);
+            w.Clubs[0].Training = TrainingIntensity.Assistant;
+            Assert.Throws<FormatException>(() => WorldCodec.Decode(Prior()));
+        }
+
+        [Fact]
         public void The_same_days_twice_give_the_same_injuries()
         {
             var rules = new TrainingRules { InjuryPerDay = 0.01 };
@@ -110,7 +144,7 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_each_clubs_training_and_a_format_6_world_reads_auto()
         {
             (World w, _) = New();
-            Assert.Equal(13, WorldCodec.FormatVersion);
+            Assert.Equal(14, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 6 is format 7 with every club on Auto, less its section's empty count.

@@ -420,12 +420,26 @@ namespace Eleven.Simulation.Harness
             return FormattableString.Invariant($"The board: {char.ToLowerInvariant(league[0])}{league.Substring(1)}, {Board.Cup(mine)} and end the season in the black. Confidence {confidence}: {Board.Words(confidence)}.");
         }
 
+        public static string AssistantTrainingLine(CareerSession s)
+        {
+            if (!(s.AssistantTraining() is TrainingAdvice plan)) return "";
+            string priority = plan.FavoursDevelopment ? "development" : "recovery";
+            string effect = plan.Intensity switch
+            {
+                TrainingIntensity.Light => "Faster recovery, slower development and fewer injuries.",
+                TrainingIntensity.Hard => "Faster development, slower recovery and more injuries.",
+                _ => "Standard development, recovery and injury risk.",
+            };
+            return FormattableString.Invariant($"Assistant recommends {plan.Intensity} after this matchday. Coaching {plan.Coaching}/20, favours {priority}. Estimated XI condition {plan.EstimatedCondition}%, {plan.Days} days to recover. {effect}");
+        }
+
         /// <summary>Your club's training (#196) and what it does, e.g. "Training: Hard. Faster development, slower recovery, more injuries."</summary>
         public static string TrainingLine(CareerSession s) => s.World.Clubs.Find(c => c.Id == s.Club)?.Training switch
         {
             TrainingIntensity.Light => "Training: Light. Slower development, faster recovery, fewer injuries.",
             TrainingIntensity.Normal => "Training: Normal.",
             TrainingIntensity.Hard => "Training: Hard. Faster development, slower recovery, more injuries.",
+            TrainingIntensity.Assistant => "Training: Assistant chooses each matchday.",
             _ => "Training: Auto, your manager's choice by your XI's condition and the days to your next match.",
         };
 

@@ -44,7 +44,7 @@ The off-season's days stay as they were (#177): everyone heals and recovers, and
 ## The hub
 
 - **The line:** your club's training and what it does, e.g. "Training: Hard. Faster development, slower recovery, more injuries." On Auto: "Training: Auto, your manager's choice by your XI's condition and the days to your next match."
-- **Training** cycles it: Auto, Light, Normal, Hard and round again (`CareerSession.CycleTraining`).
+- **Training** cycles it: Auto, Light, Normal, Hard, Assistant and back to Auto (`CareerSession.CycleTraining`).
 - **An injury in training** shows on the hub's out line like any other.
 
 ## Saved
@@ -84,3 +84,9 @@ Each club not on Auto, with its training, at world format 7 ([world.md](world.md
 - on Auto, every club as its manager chooses;
 - the hub's cycle and line;
 - the measurement's order of the intensities, and Auto within ±0.3.
+
+## Assistant training (#219)
+
+The hub previews the club assistant's proposal for the interval after the upcoming matchday. Cycling to **Delegate training** gives the assistant the duty until the manager chooses another setting. Both played and simulated matches use the same pre-match XI condition and calendar gap as the preview. Changing the XI can change the proposal. Opening the hub draws no new decision and advances no time.
+
+The assistant has a fixed coaching rating (1–20) and favours either recovery or development. At coaching 1 the XI's condition is estimated to the nearest 10 percentage points, at 20 to the nearest point. A development preference lowers the workload thresholds by three points and a recovery preference raises them by three. Both respect the existing minimum gap for hard training. These starting values are configurable on `TrainingRules`. The hub gives the estimate, preparation time, preference and expected trade-off before the matchday advances.

@@ -30,7 +30,32 @@ namespace Eleven.Career
 
         public int HardGapDays = 7;
 
+        /// <summary>At coaching 1 an assistant estimates condition in bands this wide; coaching 20 reads it to the nearest point.</summary>
+        public int AssistantMaxBand = 10;
+
+        /// <summary>Condition points either side of the manager's workload thresholds for a recovery or development preference.</summary>
+        public double AssistantPreference = 3;
+
         public static TrainingRules Reference => new TrainingRules();
+    }
+
+    /// <summary>The assistant's standing training advice for one recovery interval (#219).</summary>
+    public readonly struct TrainingAdvice
+    {
+        public readonly int Coaching, EstimatedCondition, Days;
+        public readonly bool FavoursDevelopment;
+        public readonly TrainingIntensity Intensity;
+
+        public TrainingAdvice(int coaching, bool favoursDevelopment, double xiCondition, int days, TrainingRules rules)
+        {
+            Coaching = coaching;
+            FavoursDevelopment = favoursDevelopment;
+            Days = days;
+            int band = 1 + (int)Math.Round((20 - coaching) * (rules.AssistantMaxBand - 1) / 19.0);
+            EstimatedCondition = Math.Min(100, (int)Math.Round(xiCondition / band) * band);
+            double preference = favoursDevelopment ? rules.AssistantPreference : -rules.AssistantPreference;
+            Intensity = Training.Choose(EstimatedCondition + preference, days, rules);
+        }
     }
 
     /// <summary>A footballer injured in training (#196): who, and his days out.</summary>
@@ -57,6 +82,14 @@ namespace Eleven.Career
             rules ??= TrainingRules.Reference;
             if (xiCondition < rules.LightBelow) return TrainingIntensity.Light;
             return xiCondition >= rules.HardFrom && gapDays >= rules.HardGapDays ? TrainingIntensity.Hard : TrainingIntensity.Normal;
+        }
+
+        /// <summary>The same assistant on each visit and after loading; only the observable XI condition and calendar change.</summary>
+        public static TrainingAdvice Assistant(ulong seed, int club, double xiCondition, int days, TrainingRules? rules = null)
+        {
+            int coaching = 1 + (int)(20 * CounterRng.Uniform(seed, 0, RandomStream.Assistant, club, 0));
+            bool development = CounterRng.Uniform(seed, 0, RandomStream.Assistant, club, 1) < 0.5;
+            return new TrainingAdvice(coaching, development, xiCondition, days, rules ?? TrainingRules.Reference);
         }
 
         /// <summary>An intensity's row of a knob: Light, Normal or Hard; Auto reads as Normal.</summary>

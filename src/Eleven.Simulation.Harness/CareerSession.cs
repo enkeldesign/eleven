@@ -153,11 +153,30 @@ namespace Eleven.Simulation.Harness
 
         internal void Simulate(Action<double, double>? observedPurchase) => CareerSeasons.PlayMatchday(Config, World, Season, Rules, PerSide, (Func<Fixture, PlayedFixture?>?)null, Squad, excluded: new[] { Club }, observedPurchase: observedPurchase, observingClub: Club);
 
-        /// <summary>Your club's training (#196): Auto, then Light, Normal and Hard, and round again. Returns the new one.</summary>
+        /// <summary>The next training interval, using the same pre-match XI and gap as PlayMatchday. No interval remains at season end.</summary>
+        public TrainingAdvice? AssistantTraining()
+        {
+            if (SeasonOver) return null;
+            MatchdayKind kind = SeasonCalendar.Of(Rules)[Season.Matchday].Kind;
+            double condition = CareerSeasons.XiCondition(World, Club, PerSide, kind, Squad);
+            return Training.Assistant(World.Seed, Club, condition, Availability.GapAfter(Rules, Season.Matchday));
+        }
+
+        /// <summary>Your club's next training setting in the career hub.</summary>
+        public TrainingIntensity NextTraining => World.Clubs.Find(c => c.Id == Club)!.Training switch
+        {
+            TrainingIntensity.Auto => TrainingIntensity.Light,
+            TrainingIntensity.Light => TrainingIntensity.Normal,
+            TrainingIntensity.Normal => TrainingIntensity.Hard,
+            TrainingIntensity.Hard => TrainingIntensity.Assistant,
+            _ => TrainingIntensity.Auto,
+        };
+
+        /// <summary>Choose the advertised setting. A concrete intensity overrides a standing assignment.</summary>
         public TrainingIntensity CycleTraining()
         {
             Club mine = World.Clubs.Find(c => c.Id == Club)!;
-            mine.Training = (TrainingIntensity)(((int)mine.Training + 1) % 4);
+            mine.Training = NextTraining;
             return mine.Training;
         }
 
