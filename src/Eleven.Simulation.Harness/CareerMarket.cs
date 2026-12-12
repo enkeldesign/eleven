@@ -8,14 +8,14 @@ namespace Eleven.Simulation.Harness
     /// <summary>A current transfer quote from the career world. Money is in thousands.</summary>
     public sealed class MarketRow
     {
-        public int PlayerId, Age, Years, Wage;
+        public int PlayerId, Age, Years, Wage, LowLevel, HighLevel;
         public long Value, Asking;
         public double Level;
         public string Name = "", Club = "";
 
         public string Summary => FormattableString.Invariant($"{Name} · {Club} · {Asking:N0}k");
         public string Details => FormattableString.Invariant(
-            $"Age {Age} · Level {Level:F1} · {Years} season{(Years == 1 ? "" : "s")} left\nValue {Value:N0}k · Asking {Asking:N0}k · Wage here {Wage:N0}k/week");
+            $"Age {Age} · Estimated level {LowLevel}–{HighLevel} · {Years} season{(Years == 1 ? "" : "s")} left\nValue {Value:N0}k · Asking {Asking:N0}k · Wage here {Wage:N0}k/week");
     }
 
     public static class CareerMarket
@@ -30,6 +30,7 @@ namespace Eleven.Simulation.Harness
             TransferRules rules = TransferRules.Reference;
             HashSet<int> listed = Transfers.Listings(world, rules: rules);
             var rows = new List<MarketRow>();
+            var scouting = new ScoutingRules();
             foreach (Player p in world.Players)
             {
                 if (p.ClubId == buyer.Id || p.ContractYears <= 0 || p.Positions.Count == 0 || p.Positions[0] != position) continue;
@@ -37,10 +38,12 @@ namespace Eleven.Simulation.Harness
                 (long value, long asking) = Transfers.Quote(world, seller, p, seller.Division, listed.Contains(p.Id), rules);
                 int wage = Finance.Wage(p, buyer.Division);
                 if (withinBudget && (asking > buyer.Balance || wage > wageRoom)) continue;
+                var estimate = Scouting.Seen(world, buyer, p, 0, scouting);
                 rows.Add(new MarketRow
                 {
                     PlayerId = p.Id, Name = $"{p.FirstName} {p.LastName}", Club = seller.Name,
-                    Age = p.Age, Years = p.ContractYears, Level = Development.Level(p),
+                    Age = p.Age, Years = p.ContractYears, Level = estimate.Level,
+                    LowLevel = (int)Math.Floor(estimate.Low), HighLevel = (int)Math.Ceiling(estimate.High),
                     Value = value, Asking = asking, Wage = wage,
                 });
             }

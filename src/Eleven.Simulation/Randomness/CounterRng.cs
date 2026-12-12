@@ -52,6 +52,9 @@ namespace Eleven.Simulation.Randomness
 
         /// <summary>The career's training (#196): an injury in training, per footballer and day.</summary>
         Training = 16,
+
+        /// <summary>A club's scouting error for one footballer (#207), independent of matches and visits.</summary>
+        Scouting = 17,
     }
 
     /// <summary>

@@ -579,8 +579,8 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       if (!nextPage) throw new Error('No second market page');
       sinceMarket = logs.length;
       await page.keyboard.press('Enter');
-      const details = await waitForLog(/ELEVEN market details player=(\d+) open=1/, 5_000, sinceMarket);
-      check('A player opens his contract and price details', details?.match[1] === nextPage.id, details?.match[0] ?? 'none');
+      const details = await waitForLog(/ELEVEN market details player=(\d+) open=1 .*Estimated level (\d+)–(\d+)/, 5_000, sinceMarket);
+      check('A market target opens with a bounded scouting estimate', details?.match[1] === nextPage.id && +details.match[2] >= 1 && +details.match[3] <= 20 && +details.match[2] < +details.match[3], details?.match[0] ?? 'none');
       const submitted = await waitForLog(/ELEVEN market submit player=(\d+) ring=Flex/, 5_000, sinceMarket);
       check('Keyboard activation after touch paging shows focus on that player', submitted?.match[1] === nextPage.id, submitted?.match[0] ?? 'none');
       const bidStart = logs.length;
