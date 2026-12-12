@@ -191,6 +191,36 @@ namespace Eleven.Host
                 Player leaving = expiring.Find(p => p.Id == release);
                 return leaving == null ? "If full: wait" : "If full: release " + leaving.FirstName + " " + leaving.LastName;
             }
+            Label scoutStatus = UiKit.Text(_theme, TypeScale.Small, "");
+            string ScoutLabel() => quote.Assigned ? "Stop scouting" : quote.Known ? "Fully scouted" : "Scout player";
+            UiKit.Action scout = null;
+            scout = UiKit.MakeAction(_ui, _theme, ActionRole.Supporting, ScoutLabel(), () =>
+            {
+                if (quote.Assigned) Scouting.Stop(club, target.Id);
+                else if (!Scouting.Assign(club, target))
+                {
+                    scoutStatus.text = "Three assignments are active. Stop one to scout another player.";
+                    return;
+                }
+                quote.Assigned = club.ScoutAssignments.Contains(target.Id);
+                Relabel(scout, ScoutLabel());
+                Relabel(row, quote.Summary);
+                scoutStatus.text = quote.Assigned ? "Scouting " + quote.Name + "." : "Assignment stopped.";
+                if (quote.Known && !quote.Assigned)
+                {
+                    UiKit.SetEnabled(scout, false);
+                    if (_ui.KeyboardFocus) row.Element.Focus();
+                }
+                if (_trace) scout.Element.schedule.Execute(() =>
+                {
+                    Vector2 centre = scout.Element.worldBound.center * _ui.PixelsPerPoint;
+                    Log(FormattableString.Invariant($"ELEVEN scouting player={target.Id} assigned={(quote.Assigned ? 1 : 0)} at={centre.x:F0},{centre.y:F0}"));
+                }).StartingIn(100);
+            });
+            UiKit.SetEnabled(scout, quote.Assigned || !quote.Known);
+            editor.Add(scout.Element);
+            editor.Add(scoutStatus);
+            if (_trace) scout.Element.RegisterCallback<FocusInEvent>(_ => Log($"ELEVEN scout focus player={target.Id} ring={scout.Focus.style.display.value}"));
             editor.Add(UiKit.Text(_theme, TypeScale.Small, "Maximum transfer fee (thousands)"));
             var fee = UiKit.MakeTextInput(_theme, "Maximum fee for " + quote.Name, 10);
             fee.Field.style.minHeight = Interaction.MinTarget;
@@ -238,7 +268,7 @@ namespace Eleven.Host
             UiKit.SetEnabled(remove, Existing() != null);
             editor.Add(remove.Element);
             editor.Add(message);
-            _bidFocus[row.Element] = new List<VisualElement> { fee.Field, room.Element, save.Element, remove.Element };
+            _bidFocus[row.Element] = new List<VisualElement> { scout.Element, fee.Field, room.Element, save.Element, remove.Element };
             editor.RegisterCallback<FocusInEvent>(e =>
             {
                 if (e.target is VisualElement focused) _marketScroll.ScrollTo(focused);

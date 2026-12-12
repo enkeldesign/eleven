@@ -282,7 +282,9 @@ namespace Eleven.Career
             // The pre-season window (#203) between the releases and the free signings, the human's club out of it until M6.12c.
             Contracts.Turn(world, season.Number + 1, next, between: () => Transfers.Window(world, season.Number + 1, TransferWindow.PreSeason, next, excluded, observedPurchase: observedPurchase));
             Availability.NewSeason(world, squad ?? SquadRules.Reference);
-            Finance.Pass(world, (squad ?? SquadRules.Reference).OffSeasonDays);
+            int offSeasonDays = (squad ?? SquadRules.Reference).OffSeasonDays;
+            Finance.Pass(world, offSeasonDays);
+            Scouting.Pass(world, offSeasonDays);
             Development.Rollover(world, season.Number + 1, development);
             foreach (Club c in world.Clubs)
             {

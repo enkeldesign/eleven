@@ -62,7 +62,7 @@ namespace Eleven.Simulation.Harness
         /// the matchday's bans served and days passed, its cards and injuries applied, and on.
         /// </summary>
         public static List<Fixture> PlayMatchday(SimConfig config, World world, Season season, CompetitionRules rules, int perSide, Func<Fixture, PlayedFixture?>? hook, SquadRules? squad = null,
-            Action<TrainingInjury>? trained = null, TrainingRules? training = null, ICollection<int>? excluded = null, Action<double, double>? observedPurchase = null)
+            Action<TrainingInjury>? trained = null, TrainingRules? training = null, ICollection<int>? excluded = null, Action<double, double>? observedPurchase = null, int observingClub = 0)
         {
             SquadRules sr = squad ?? SquadRules.Reference;
             List<Fixture> day = SeasonEngine.Next(season, rules);
@@ -81,6 +81,12 @@ namespace Eleven.Simulation.Harness
                 IReadOnlyDictionary<int, int> lineup = other?.Lineup ?? CareerSquads.Lineup(world, f.Home, f.Away, perSide, homeOut, awayOut, sr);
                 SeasonEngine.Record(season, rules, f.Id, r);
                 ManagerMemory.Remember(world, season, f, r);
+                if (observingClub == f.Home || observingClub == f.Away)
+                {
+                    Club observer = world.Clubs.Find(c => c.Id == observingClub)!;
+                    int opponent = f.Home == observingClub ? f.Away : f.Home;
+                    Scouting.Observe(observer, world.Clubs.Find(c => c.Id == opponent)!, r, lineup);
+                }
                 played.Add((f, r, lineup));
             }
 
@@ -118,6 +124,7 @@ namespace Eleven.Simulation.Harness
             foreach ((Fixture f, _, _) in played) fixtures.Add(f);
             Finance.Matchday(world, fixtures);
             Finance.Pass(world, gap);
+            Scouting.Pass(world, gap);
 
             // The board (#200): each result against its club's expected.
             var results = new List<(Fixture, MatchResult)>(played.Count);

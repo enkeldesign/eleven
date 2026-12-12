@@ -429,7 +429,7 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_the_transfers_line_and_the_windows_transfers_and_a_format_10_world_reads_with_none()
         {
             (World w, _) = New();
-            Assert.Equal(12, WorldCodec.FormatVersion);
+            Assert.Equal(13, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 10 is format 11 less its section: each club's two transfers lines, then the window's transfers.

@@ -115,14 +115,32 @@ namespace Eleven.Career.Tests
             Assert.True(saved.Clubs[0].ContractChoices.TryGetValue(p.Id, out ContractChoice choice));
             Assert.Equal(ContractChoice.Release, choice);
 
-            // With no instructions or refusals the format-12 tail is two zero counts.
+            // The empty format-12 and format-13 sections end with three zero counts.
             var eleven = new CanonicalWriter(original.Length);
             eleven.WriteBytes(original[..4]);
             eleven.WriteInt32(11);
-            eleven.WriteBytes(original[8..^8]);
+            eleven.WriteBytes(original[8..^12]);
             World migrated = WorldCodec.Decode(eleven.ToArray());
             Assert.All(migrated.Clubs, c => Assert.Empty(c.ContractChoices));
             Assert.Equal(original, WorldCodec.Encode(migrated));
+        }
+
+        [Fact]
+        public void A_format_12_save_keeps_market_instructions_and_starts_without_scout_reports()
+        {
+            (World w, _) = New();
+            Club buyer = w.Clubs[0];
+            Player target = w.Players.First(p => p.ClubId != buyer.Id);
+            Assert.True(Transfers.SetBid(buyer, target, 300));
+            byte[] current = WorldCodec.Encode(w);
+            var prior = new CanonicalWriter(current.Length);
+            prior.WriteBytes(current[..4]);
+            prior.WriteInt32(12);
+            prior.WriteBytes(current[8..^4]); // Format 13 appends an empty scouting count.
+            World migrated = WorldCodec.Decode(prior.ToArray());
+            Assert.All(migrated.Clubs, c => Assert.Empty(c.ScoutKnowledge));
+            Assert.Equal(300, Assert.Single(migrated.Clubs[0].Shortlist).MaximumFee);
+            Assert.Equal(current, WorldCodec.Encode(migrated));
         }
 
         [Fact]
@@ -392,7 +410,7 @@ namespace Eleven.Career.Tests
         public void The_worlds_bytes_keep_contracts_free_agents_and_the_turns_moves_and_a_format_9_world_reads_them_by_the_rules()
         {
             (World w, _) = New();
-            Assert.Equal(12, WorldCodec.FormatVersion);
+            Assert.Equal(13, WorldCodec.FormatVersion);
             byte[] plain = WorldCodec.Encode(w);
 
             // Format 9 is format 10 less its section: each footballer's contract and free season, and the turn's moves.

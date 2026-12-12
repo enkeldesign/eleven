@@ -11,11 +11,12 @@ namespace Eleven.Simulation.Harness
         public int PlayerId, Age, Years, Wage, LowLevel, HighLevel;
         public long Value, Asking;
         public double Level;
+        public bool Assigned, Known;
         public string Name = "", Club = "";
 
-        public string Summary => FormattableString.Invariant($"{Name} · {Club} · {Asking:N0}k");
+        public string Summary => FormattableString.Invariant($"{Name} · {Club} · {Asking:N0}k{(Assigned ? " · Scouting" : "")}");
         public string Details => FormattableString.Invariant(
-            $"Age {Age} · Estimated level {LowLevel}–{HighLevel} · {Years} season{(Years == 1 ? "" : "s")} left\nValue {Value:N0}k · Asking {Asking:N0}k · Wage here {Wage:N0}k/week");
+            $"Age {Age} · {(Known ? FormattableString.Invariant($"Known level {Level:F1}") : $"Estimated level {LowLevel}–{HighLevel}")} · {Years} season{(Years == 1 ? "" : "s")} left\nValue {Value:N0}k · Asking {Asking:N0}k · Wage here {Wage:N0}k/week");
     }
 
     public static class CareerMarket
@@ -38,11 +39,13 @@ namespace Eleven.Simulation.Harness
                 (long value, long asking) = Transfers.Quote(world, seller, p, seller.Division, listed.Contains(p.Id), rules);
                 int wage = Finance.Wage(p, buyer.Division);
                 if (withinBudget && (asking > buyer.Balance || wage > wageRoom)) continue;
-                var estimate = Scouting.Seen(world, buyer, p, 0, scouting);
+                int points = Scouting.Points(buyer, p.Id);
+                var estimate = Scouting.Seen(world, buyer, p, (double)points / Scouting.FullKnowledge, scouting);
                 rows.Add(new MarketRow
                 {
                     PlayerId = p.Id, Name = $"{p.FirstName} {p.LastName}", Club = seller.Name,
                     Age = p.Age, Years = p.ContractYears, Level = estimate.Level,
+                    Assigned = buyer.ScoutAssignments.Contains(p.Id), Known = points == Scouting.FullKnowledge,
                     LowLevel = (int)Math.Floor(estimate.Low), HighLevel = (int)Math.Ceiling(estimate.High),
                     Value = value, Asking = asking, Wage = wage,
                 });
