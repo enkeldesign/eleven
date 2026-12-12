@@ -373,6 +373,21 @@ namespace Eleven.Simulation.Harness
             return made.Count == 0 ? "" : "Transfers: " + string.Join("; ", made) + ".";
         }
 
+        public static string ScoutingLine(CareerSession s)
+        {
+            Club club = s.World.Clubs.Single(c => c.Id == s.Club);
+            if (club.ScoutAssignments.Count == 0) return "Scouting: none.";
+            var reports = club.ScoutAssignments.Select(id =>
+            {
+                Player target = s.World.Players.Single(p => p.Id == id);
+                int remaining = Scouting.FullKnowledge - Scouting.Points(club, id);
+                int weeks = (int)Math.Ceiling((double)remaining / (7 * Scouting.DailyGain));
+                string time = weeks == 0 ? "known" : weeks == 1 ? "1 week left" : $"{weeks} weeks left";
+                return $"{Initial(target.FirstName, target.LastName)}, {time}";
+            });
+            return "Scouting: " + string.Join("; ", reports) + ".";
+        }
+
         public static string TransferListLine(CareerSession s)
         {
             Club club = s.World.Clubs.Single(c => c.Id == s.Club);

@@ -15,7 +15,7 @@ namespace Eleven.Career
     public static class WorldCodec
     {
         public const int Magic = 0x454C5744; // "ELWD"
-        public const int FormatVersion = 12;
+        public const int FormatVersion = 13;
         private const byte ListedForSale = 3, ShortlistBid = 4;
 
         /// <summary>Format 1 (#157), read as format 2 with nobody banned or cautioned.</summary>
@@ -308,6 +308,20 @@ namespace Eleven.Career
             for (int i = 0; i < world.LastMoves.Count; i++)
             {
                 if (world.LastMoves[i].RenewalOverBudget) w.WriteInt32(i);
+            }
+
+            int reports = 0;
+            foreach (Club club in world.Clubs) reports += club.ScoutKnowledge.Count;
+            w.WriteInt32(reports);
+            foreach (Club club in world.Clubs)
+            {
+                foreach (var report in club.ScoutKnowledge)
+                {
+                    w.WriteInt32(club.Id);
+                    w.WriteInt32(report.Key);
+                    w.WriteByte((byte)report.Value);
+                    w.WriteBool(club.ScoutAssignments.Contains(report.Key));
+                }
             }
 
             return w.ToArray();
@@ -683,6 +697,29 @@ namespace Eleven.Career
                     if ((uint)index >= (uint)world.LastMoves.Count || world.LastMoves[index].To != 0 || world.LastMoves[index].RenewalOverBudget)
                         throw new FormatException("Invalid refused renewal.");
                     world.LastMoves[index].RenewalOverBudget = true;
+                }
+            }
+
+            if (version >= 13)
+            {
+                int count = Count(r.ReadInt32());
+                var byId = new Dictionary<int, Player>(world.Players.Count);
+                foreach (Player p in world.Players) byId[p.Id] = p;
+                for (int i = 0; i < count; i++)
+                {
+                    int clubId = r.ReadInt32(), target = r.ReadInt32(), points = r.ReadByte();
+                    bool assigned = r.ReadBool();
+                    Club? club = world.Clubs.Find(c => c.Id == clubId);
+                    if (club == null || !byId.TryGetValue(target, out Player? p) || points > Scouting.FullKnowledge
+                        || club.ScoutKnowledge.ContainsKey(target) || (points == 0 && !assigned))
+                        throw new FormatException("Invalid scouting report.");
+                    if (assigned)
+                    {
+                        if (p.ClubId == club.Id || p.ClubId == 0 || p.ContractYears < 1 || club.ScoutAssignments.Count >= Scouting.AssignmentLimit)
+                            throw new FormatException("Invalid scouting assignment.");
+                        club.ScoutAssignments.Add(target);
+                    }
+                    club.ScoutKnowledge.Add(target, points);
                 }
             }
 

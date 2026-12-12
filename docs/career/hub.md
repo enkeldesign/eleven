@@ -67,3 +67,5 @@ The actions:
   - Simulate, and matchday 2 with the table played once;
   - Play starts your fixture at eleven a side, and it plays;
   - Hub leaves it, simulated, at matchday 3.
+
+The hub lists each active scouting assignment with weeks remaining, or **known** for a completed report. Start or stop one from the player’s market details. [Scouting](scouting.md)

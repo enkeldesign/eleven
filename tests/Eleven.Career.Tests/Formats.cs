@@ -31,7 +31,7 @@ namespace Eleven.Career.Tests
 
         /// <summary>Every section from format 10 on: format 9's world is the rest.</summary>
         public static int From10(World w) => Contracts(w) + From11(w);
-        // Format 12 for these old-save fixtures: no market instructions and no refused renewals.
-        public static int From11(World w) => Transfers(w) + 8;
+        // Format 12 for these old-save fixtures: no market instructions or refused renewals; format 13 adds an empty report count.
+        public static int From11(World w) => Transfers(w) + 8 + 4;
     }
 }

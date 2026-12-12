@@ -118,6 +118,32 @@ namespace Eleven.Simulation.Tests
         }
 
         [Fact]
+        public void A_played_away_fixture_counts_only_opponents_with_positive_minutes()
+        {
+            CareerSession s = Start();
+            Fixture fixture = s.Next()!;
+            while (fixture.Home == s.Club)
+            {
+                s.Simulate();
+                fixture = s.Next()!;
+            }
+            Club observer = s.World.Clubs.Single(c => c.Id == s.Club);
+            Club opponent = s.World.Clubs.Single(c => c.Id == fixture.Home);
+            var lineup = s.LineupFor(fixture);
+            int[] theirs = lineup.Where(kv => opponent.Squad.Contains(kv.Value)).Select(kv => kv.Key).ToArray();
+            int own = lineup.First(kv => observer.Squad.Contains(kv.Value)).Key;
+            int[] watched = { lineup[theirs[0]], lineup[theirs[1]], lineup[own] };
+            int[] before = watched.Select(id => Scouting.Points(observer, id)).ToArray();
+            var result = new MatchResult(1, 2, 0, 0, 180, 360, Array.Empty<ResultGoal>(), 0).WithPlayers(new[]
+            {
+                new ResultPlayer(theirs[0], 2, 60, 0, false, 0), new ResultPlayer(theirs[1], 2, 0, 0, false, 0),
+                new ResultPlayer(own, 1, 360, 0, false, 0)
+            });
+            s.Finish(fixture, result);
+            Assert.Equal(new[] { before[0] + 14, before[1], before[2] }, watched.Select(id => Scouting.Points(observer, id)));
+        }
+
+        [Fact]
         public void The_budget_filter_includes_the_exact_fee_and_weekly_wage_and_excludes_either_shortfall()
         {
             CareerSession s = Start();

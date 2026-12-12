@@ -279,6 +279,7 @@ namespace Eleven.Career
                 }
             }
 
+            Scouting.RefreshAssignments(world);
             return turn;
         }
 

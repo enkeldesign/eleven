@@ -31,3 +31,5 @@ Open a target’s market details, enter a maximum fee in thousands and choose **
 After the automatic transfers in each window, your club tries its bids in order and buys at most one player. The asking price must fit both the bid and your balance. The player’s wages must fit the board’s budget. Sellers keep their minimum squad and positional cover. An outgoing sale can open a place. With a full squad, **If full** lets you name a player in the final year of their contract to release only if the purchase goes through. The choice expires when that player leaves or the pre-season window ends. The default waits for space.
 
 A transfer, release or retirement cancels outstanding bids for that player. Other unfilled bids stay on the shortlist for the next window.
+
+Choose **Scout player** in a target’s details to narrow the estimate as career time passes. Assigned rows show **Scouting**. Use **Stop scouting** to free one of the three slots while keeping the report. [Scouting](scouting.md)

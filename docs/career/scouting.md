@@ -4,7 +4,11 @@ The market orders players by the buying club’s estimate. The details show a po
 
 For an unfamiliar player the reference maximum error is two levels, scaled linearly from 1.45 at scouting competence 1 to 0.5 at competence 20. A uniform draw on the scouting stream (17) is fixed by the world seed, observing club and player. Reopening the screen or loading the save reproduces it. The model scales the error and range by the fraction still unknown. Clubs know their own players exactly. Range endpoints round outward for display.
 
-Human market targets begin with zero knowledge in this step. Assignments and observations from played fixtures are tracked in [#207](https://github.com/enkeldesign/eleven/issues/207).
+## Assignments and match observations
+
+Open a player’s details in **Market** and choose **Scout player**. Your club can watch three targets at once. The hub lists the assignments and the estimated weeks remaining. Each elapsed career week adds 25% knowledge. Stopping an assignment keeps what the club has learned. At full knowledge the market shows the known level, and the assignment stays on the hub until you stop it to free the slot.
+
+When your club plays or simulates a fixture, each opponent who spent time on the pitch contributes another 10% knowledge for that player. An unused substitute adds nothing. Other clubs’ fixtures leave your reports alone. Assignments stop when the player joins your club or becomes unavailable, and retirement removes their report. Saved careers retain all remaining assignments and observations.
 
 ## Recruitment by AI clubs
 
