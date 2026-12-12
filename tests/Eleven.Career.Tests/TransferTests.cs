@@ -62,10 +62,10 @@ namespace Eleven.Career.Tests
             foreach (Club c in w.Clubs.Where(c => !but.Contains(c))) c.Balance = 0;
         }
 
-        // Every other centre back no upgrade on the buyer's, at 9: only those the test sets are.
+        // Even the highest scouting error cannot make another centre back an upgrade.
         private static void NoOtherBacks(World w, Club buyer)
         {
-            foreach (Player p in w.Players.Where(p => p.ClubId != buyer.Id && p.Positions[0] == Position.CentreBack)) Set(p, 9);
+            foreach (Player p in w.Players.Where(p => p.ClubId != buyer.Id && p.Positions[0] == Position.CentreBack)) Set(p, 5);
         }
 
         [Fact]
@@ -113,6 +113,47 @@ namespace Eleven.Career.Tests
             xi = Transfers.Eleven(w, club);
             Assert.Contains(backs[0], xi);
             Assert.DoesNotContain(backs[1], xi);
+        }
+
+        [Fact]
+        public void Equal_price_equal_level_targets_are_ranked_by_the_buyers_scout()
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs[0]);
+            Poor(w, buyer);
+            Club seller = w.Clubs[1];
+            foreach (Player p in w.Players.Where(p => p.ClubId != buyer.Id && p.Positions[0] == Position.CentreBack)) Set(p, 1);
+            Player[] candidates = SquadOf(w, seller).Where(p => p.Positions[0] == Position.CentreBack).OrderBy(p => p.Id).Take(2).ToArray();
+            foreach (Player p in candidates)
+            {
+                Set(p, 15);
+                seller.TransferList.Add(p.Id);
+            }
+
+            w.Seed = 1;
+            Assert.True(Scouting.Seen(w, buyer, candidates[1], 0.5).Level > Scouting.Seen(w, buyer, candidates[0], 0.5).Level);
+            Transfer purchase = Assert.Single(Transfers.Window(w, 1, TransferWindow.MidSeason));
+            Assert.Equal(candidates[1].Id, purchase.PlayerId);
+        }
+
+        [Fact]
+        public void An_upgrade_is_assessed_with_knowledge_of_the_window_division()
+        {
+            (World w, _) = New();
+            (Club buyer, _) = Buyer(w, w.Clubs[0]);
+            Poor(w, buyer);
+            NoOtherBacks(w, buyer);
+            Club seller = w.Clubs[1];
+            Player target = Set(SquadOf(w, seller).First(p => p.Positions[0] == Position.CentreBack), 9);
+            w.Seed = 2;
+            w.Managers.Single(m => m.Id == buyer.ManagerId).Competences[ManagerCompetences.Ids.IndexOf("scouting")] = 1;
+            var rules = new TransferRules { UpgradeMargin = 1.5 };
+            Assert.True(Scouting.Seen(w, buyer, target, 0.5).Level < 10.5);
+            Assert.True(Scouting.Seen(w, buyer, target, 0.25).Level > 10.5);
+            Assert.Empty(Transfers.Window(w, 2, TransferWindow.PreSeason, rules: rules));
+            var moved = new Dictionary<int, int> { [seller.Id] = 2 };
+            Transfer purchase = Assert.Single(Transfers.Window(w, 2, TransferWindow.PreSeason, division: moved, rules: rules));
+            Assert.Equal(target.Id, purchase.PlayerId);
         }
 
         [Fact]

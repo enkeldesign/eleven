@@ -43,7 +43,7 @@ namespace Eleven.Simulation.Harness
         }
 
         /// <summary><paramref name="seasons"/> seasons from <paramref name="seed"/>, each turned.</summary>
-        public static Measurement Measure(ulong seed, int seasons)
+        public static Measurement Measure(ulong seed, int seasons, Action<double, double>? observedPurchase = null)
         {
             World w = CareerSession.NewWorld(seed);
             CareerSession s = CareerSession.Start(w, seed, w.Clubs[0].Id, CareerRole.ManagerOnly, SpikeScenario.Config());
@@ -84,12 +84,12 @@ namespace Eleven.Simulation.Harness
                 while (!s.SeasonOver)
                 {
                     double[] before = Over();
-                    s.Simulate();
+                    s.Simulate(observedPurchase);
                     if (Transfers.MidSeasonAfter(s.Season, s.Rules)) Record(i, TransferWindow.MidSeason, before, w.Clubs.ToDictionary(c => c.Id, c => c.Division));
                 }
 
                 double[] turn = Over();
-                s.NextSeason();
+                s.NextSeason(observedPurchase);
 
                 // The pre-season window ran at the turn, by each club's new division.
                 Record(i + 1, TransferWindow.PreSeason, turn, w.Clubs.ToDictionary(c => c.Id, c => c.Division));
@@ -105,7 +105,11 @@ namespace Eleven.Simulation.Harness
         /// <summary>The measurement as text.</summary>
         public static string Report(ulong seed, int seasons)
         {
-            Measurement m = Measure(seed, seasons);
+            return Report(seed, seasons, Measure(seed, seasons));
+        }
+
+        internal static string Report(ulong seed, int seasons, Measurement m)
+        {
             var t = new StringBuilder();
             string I(long n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             t.AppendLine(FormattableString.Invariant($"A headless career from seed {seed:x}, {seasons} season{(seasons == 1 ? "" : "s")}, each turned:"));
