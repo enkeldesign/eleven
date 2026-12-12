@@ -304,6 +304,7 @@ namespace Eleven.Career
                 }
             }
 
+            Scouting.RefreshAssignments(world);
             return made;
 
             void Release(Club club, Player player)

@@ -585,6 +585,16 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       check('Keyboard activation after touch paging shows focus on that player', submitted?.match[1] === nextPage.id, submitted?.match[0] ?? 'none');
       const bidStart = logs.length;
       await page.keyboard.press('Tab');
+      const scoutFocus = await waitForLog(new RegExp('ELEVEN scout focus player=' + nextPage.id + ' ring=Flex'), 5000, bidStart);
+      if (!scoutFocus) throw new Error('Scout player did not take visible keyboard focus');
+      await page.keyboard.press('Enter');
+      const assigned = (await waitForLog(new RegExp('ELEVEN scouting player=' + nextPage.id + ' assigned=1 at=(-?\\d+,-?\\d+)'), 5000, bidStart))?.match;
+      check('Keyboard starts scouting the selected player', !!assigned, short(assigned));
+      if (!assigned) throw new Error('Scouting assignment was not accepted');
+      await tap(marketPoint(assigned[1]));
+      const stopped = await waitForLog(new RegExp('ELEVEN scouting player=' + nextPage.id + ' assigned=0'), 5000, bidStart);
+      check('Touch stops the same scouting assignment', !!stopped, short(stopped?.match));
+      await page.keyboard.press('Tab');
       const feeFocus = await waitForLog(new RegExp('ELEVEN fee focus player=' + nextPage.id + ' ring=Flex'), 5000, bidStart);
       if (!feeFocus) throw new Error('Maximum fee did not take visible keyboard focus');
       await page.keyboard.press('Control+a');

@@ -255,7 +255,12 @@ namespace Eleven.Career
             world.LastRetired.Sort((x, y) => x.Age != y.Age ? y.Age.CompareTo(x.Age) : x.Id.CompareTo(y.Id));
             Transfers.ClearBidsForDepartures(world, gone);
             world.Players.RemoveAll(p => gone.Contains(p.Id));
-            foreach (Club c in world.Clubs) Leave(c, gone);
+            foreach (Club c in world.Clubs)
+            {
+                Leave(c, gone);
+                c.ScoutAssignments.ExceptWith(gone);
+                foreach (int id in gone) c.ScoutKnowledge.Remove(id);
+            }
             Youth(world, season, rules);
         }
 

@@ -375,7 +375,7 @@ namespace Eleven.Host
             _hubFinance.text = CareerHub.FinanceLine(s);
             _hubBoard.text = CareerHub.BoardLine(s);
             string contracts = CareerHub.ContractLine(s);
-            _hubContracts.text = (contracts.Length > 0 ? contracts + "\n" : "") + CareerHub.TransferListLine(s);
+            _hubContracts.text = (contracts.Length > 0 ? contracts + "\n" : "") + CareerHub.TransferListLine(s) + "\n" + CareerHub.ScoutingLine(s);
             _hubContracts.style.display = DisplayStyle.Flex;
             string transfers = CareerHub.TransferLine(s);
             _hubTransfers.text = transfers;
