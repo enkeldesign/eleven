@@ -52,7 +52,7 @@ namespace Eleven.Host
         private readonly Action<int> _switchPlan;
         private readonly UiKit.Surface _sheet;
         private readonly ScrollView _scroll;
-        private readonly Label _line;
+        private readonly Label _line, _compactTitle;
         private readonly Label[] _you = new Label[Rows.Length], _cpu = new Label[Rows.Length];
         private readonly Label _yourPlan, _cpuPlan, _switchCaption, _planNote;
         private readonly VisualElement _switchRow;
@@ -86,6 +86,11 @@ namespace Eleven.Host
             // The score, the clock and the half, as the match panel has them.
             _line = UiKit.Text(_theme, TypeScale.Body, "", Role.Text);
             _line.style.marginBottom = Spacing.M;
+            _compactTitle = UiKit.Text(_theme, TypeScale.Heading, "Match", Role.TextHeading);
+            _compactTitle.style.flexShrink = 0;
+            _compactTitle.style.marginBottom = Spacing.M;
+            _compactTitle.style.display = DisplayStyle.None;
+            _scroll.Add(_compactTitle);
             _scroll.Add(_line);
 
             // The plans first, the manager's decision: each side's, then SWITCH PLAN for the human's.
@@ -172,6 +177,11 @@ namespace Eleven.Host
         {
             float s = Mathf.Max(0.01f, _ui.PixelsPerPoint);
             float width = Mathf.Min(playArea.width - 2 * padding, 480 * s);
+            // Keep the heading in the scroll flow on short screens, where a fixed
+            // heading would collapse onto the score when text is enlarged.
+            bool compact = playArea.height < 210 * s * UiRoot.TextScale;
+            _sheet.Title.style.display = compact ? DisplayStyle.None : DisplayStyle.Flex;
+            _compactTitle.style.display = compact ? DisplayStyle.Flex : DisplayStyle.None;
             _sheet.Element.style.left = (playArea.x + (playArea.width - width) / 2) / s;
             _sheet.Element.style.top = (playArea.y + padding) / s;
             _sheet.Element.style.width = width / s;

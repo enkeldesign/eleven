@@ -461,7 +461,18 @@ namespace Eleven.Host
             _ui.Place(CopyCapture.Element, layout.CopyCaptureButton);
             if (layout.SwitchButton.width > 0) _ui.Place(Switch.Element, layout.SwitchButton);
             if (layout.SubsButton.width > 0) _ui.Place(Subs.Element, layout.SubsButton);
-            _ui.PlaceAuto(_status.Element, layout.StatusArea.position, layout.PlayArea.width - 2 * layout.Padding);
+            // With large text in a shallow viewport the pitch can be narrower than
+            // a single notice. Use the score strip until the notice expires.
+            if (Needs.ClubMatch && layout.PlayArea.height < 210 * UiRoot.TextScale * _ui.PixelsPerPoint)
+            {
+                _ui.PlaceAuto(_status.Element, layout.Result.position, layout.Result.width);
+                _status.Element.style.width = layout.Result.width / _ui.PixelsPerPoint;
+            }
+            else
+            {
+                _status.Element.style.width = StyleKeyword.Auto;
+                _ui.PlaceAuto(_status.Element, layout.StatusArea.position, layout.PlayArea.width - 2 * layout.Padding);
+            }
             // The dashboard under the status line's band, so what a switch did reads over neither. It
             // shows only while play is paused, when the stick and the action area below the play
             // area do nothing: it runs down over them to the safe area's foot, so a play area made
