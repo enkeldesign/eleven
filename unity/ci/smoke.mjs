@@ -908,6 +908,13 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
       if (placed) await tap(at(Number(placed[5]), Number(placed[6])));
       const ended = (await waitForLog(/ELEVEN match ended to=practice/, 10_000, fromHome))?.match ?? null;
       const back = (await waitForLog(/ELEVEN home shown page=home via=match/, 10_000, fromHome))?.match ?? null;
+      if (url.includes('controls=split')) {
+        const entered = lastLog(/ELEVEN quick started .*controls=(\S+)/);
+        const returned = lastLog(/ELEVEN match ended to=practice controls=(\S+)/);
+        check('club ACTION leaves Practice on the requested controls',
+          entered?.[1] === 'action-surface' && returned?.[1] === 'split',
+          `club=${entered?.[1]} practice=${returned?.[1]}`);
+      }
       check('HOME ends the quick match and opens Home', !!ended && !!back, `${ended ? 'ended' : 'not ended'}; ${back ? back[0].trim().replace('ELEVEN ', '') : 'no Home'}`);
 
       const errors = logs.filter((l) => /^pageerror|Exception|error CS/i.test(l));
@@ -2791,7 +2798,7 @@ try {
   // The action sprites' sheet (#101) on a phone at 1 px per pt, for the screenshot regression.
   await runPass(browser, `${base}?trace=1&sheet=1`, 'sheet-phone', quick(390, 664), true);
   // Home and Quick Match (#160).
-  await runPass(browser, `${base}?trace=1&home=1`, 'home-phone', quick(390, 664), true);
+  await runPass(browser, `${base}?trace=1&home=1&controls=split`, 'home-phone', quick(390, 664), true);
   // The career hub (#168).
   await runPass(browser, `${base}?trace=1&home=1&career=1`, 'career-phone', quick(390, 664), true);
   // The 5v5 match (#103): a whole one through the bench, on a seed whose match gives a foul and a

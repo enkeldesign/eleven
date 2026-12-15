@@ -93,8 +93,8 @@ namespace Eleven.Presentation
         private static readonly int[] South = { 0, -1, -1, -1, 0, 1, 1, 1 };
         private static readonly Rgba Ink = ActionSprites.Outline;
         private static readonly Rgba Light = Primitives.Paper0;
-        private static readonly Rgba Copper = Rgba.Hex("#AA583C");
-        private static readonly Rgba Sun = Rgba.Hex("#FFD098");
+        private static readonly Rgba Copper = Domain.SkinCopper;
+        private static readonly Rgba Sun = Domain.SkinSun;
 
         /// <summary>Eight screen headings, counter-clockwise from right. Keep faces upright at both ends.</summary>
         public static Rgba[] Player(Pose pose, int direction, Strip strip, int look = 0)

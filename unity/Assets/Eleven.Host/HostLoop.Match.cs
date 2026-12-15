@@ -31,6 +31,7 @@ namespace Eleven.Host
         // address's when it gives one, else the kick-off's moment; either way it is logged and
         // the recording starts from the match's state, so a capture replays it.
         private MatchdayRoster _roster;
+        private ControlCandidate _practiceControls;
         private bool _quick;
         private Eleven.Career.Club _quickHome;
         private Eleven.Career.Club _quickAway;
@@ -292,6 +293,7 @@ namespace Eleven.Host
             _hud?.ClubMatch(Named);
             if (Named)
             {
+                _practiceControls = _input.Active;
                 _input.Switch(ControlCandidate.ActionSurface);
                 _view.ClubMatch(true, HomeSheet.Shirt(_quickHome), HomeSheet.Visitors(_quickHome, _quickAway));
                 _roster = _careerMatch
@@ -334,7 +336,7 @@ namespace Eleven.Host
             _hud?.SetMatchActions(true, false, ResetName);
             _hud?.ShowStatus(Named ? $"{_quickHome.ShortName} v {_quickAway.ShortName}   ·   Attack up" : $"{SideName(_perSide)} match: kick-off. Attacking up.");
             Log(FormattableString.Invariant($"ELEVEN match started via={via} seed={_matchSeed} half={_config.HalfLength:F0}s tier={TierName(_opponentSkill)} config={_config.Hash:x16} start={_simulator.StateHash():x16} side={_perSide}"));
-            if (_quick) Log(FormattableString.Invariant($"ELEVEN quick started home={_quickHome.Id} away={_quickAway.Id} side={_perSide} half={_config.HalfLength:F0}s seed={_matchSeed}"));
+            if (_quick) Log(FormattableString.Invariant($"ELEVEN quick started home={_quickHome.Id} away={_quickAway.Id} side={_perSide} half={_config.HalfLength:F0}s seed={_matchSeed} controls={_input.Name}"));
         }
 
         /// <summary>Kick off on Home (#160): the chosen clubs, size and half, from a fresh seed unless the address gave one.</summary>
@@ -448,6 +450,7 @@ namespace Eleven.Host
         private void EndMatch()
         {
             if (!_match) return;
+            if (Named) _input.Switch(_practiceControls);
             _match = false;
             _quick = false;
             _careerMatch = false;
@@ -471,7 +474,7 @@ namespace Eleven.Host
             if (_orientation != PitchOrientation.Practice) SwitchView(false);
             ResetPractice();
             UpdateLayout(force: false);
-            Log("ELEVEN match ended to=practice");
+            Log($"ELEVEN match ended to=practice controls={_input.Name}");
         }
 
         /// <summary>The bench's play switch (#87, #95, #103, #112): 0 practice, 1 a 1v1 match, 2 a 2v2 match, 3 a 5v5 match, 4 eleven a side.</summary>

@@ -9,12 +9,12 @@ namespace Eleven.Presentation
         public const int StandWidth = 240, StandHeight = 88;
         private static readonly Rgba Night = Primitives.Night900;
         private static readonly Rgba Beam = Primitives.Sky300;
-        private static readonly Rgba Dusk = Rgba.Hex("#363665");
-        private static readonly Rgba Sunset = Rgba.Hex("#FF9871");
+        private static readonly Rgba Dusk = Domain.StadiumDusk;
+        private static readonly Rgba Sunset = Domain.StadiumSunset;
         private static readonly Rgba Gold = Primitives.Gold300;
-        private static readonly Rgba Moss = Rgba.Hex("#12815B");
-        private static readonly Rgba Lawn = Rgba.Hex("#27A667");
-        private static readonly Rgba[] Sky = { Night, Kit.Navy, Dusk, Primitives.Violet700, Rgba.Hex("#BD557D"), Sunset };
+        private static readonly Rgba Moss = Domain.CoverTurfDark;
+        private static readonly Rgba Lawn = Domain.CoverTurfLight;
+        private static readonly Rgba[] Sky = { Night, Kit.Navy, Dusk, Primitives.Violet700, Domain.StadiumGlow, Sunset };
         private static readonly Rgba[] Fans = { Kit.Navy, Dusk, Kit.Blue, Kit.Maroon, Kit.Red, Kit.Grey, Kit.White, Kit.SkyBlue };
         private static readonly Rgba[] Faces = { Copper, Sun, ActionSprites.Skin };
 

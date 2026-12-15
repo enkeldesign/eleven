@@ -107,10 +107,26 @@ namespace Eleven.Presentation
 
         public static readonly Rgba OpponentKeeper = Rgba.Hex("#F0A0F0");
 
+        // Match programme and player sprites (#222).
+        public static readonly Rgba StadiumDusk = Rgba.Hex("#363665");
+        public static readonly Rgba StadiumGlow = Rgba.Hex("#BD557D");
+        public static readonly Rgba StadiumSunset = Rgba.Hex("#FF9871");
+        public static readonly Rgba CoverTurfDark = Rgba.Hex("#12815B");
+        public static readonly Rgba CoverTurfLight = Rgba.Hex("#27A667");
+        public static readonly Rgba SkinCopper = Rgba.Hex("#AA583C");
+        public static readonly Rgba SkinSun = Rgba.Hex("#FFD098");
+
         public static readonly (string Name, Rgba Colour)[] All =
         {
             ("Pitch", Pitch), ("PitchMown", PitchMown), ("PitchLine", PitchLine), ("Ball", Ball), ("BallShadow", BallShadow), ("Player", Player), ("Keeper", Keeper),
             ("Opponent", Opponent), ("OpponentKeeper", OpponentKeeper),
+            ("StadiumDusk", StadiumDusk),
+            ("StadiumGlow", StadiumGlow),
+            ("StadiumSunset", StadiumSunset),
+            ("CoverTurfDark", CoverTurfDark),
+            ("CoverTurfLight", CoverTurfLight),
+            ("SkinCopper", SkinCopper),
+            ("SkinSun", SkinSun),
         };
     }
 

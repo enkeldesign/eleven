@@ -88,6 +88,7 @@ namespace Eleven.Host
         private readonly Action<string> _keep;
         private readonly Action<Choice> _kickOff;
         private readonly System.Action _practise;
+        private readonly Image _panorama;
         private readonly VisualElement _scrim;
         private readonly UiKit.Surface _homePage;
         private readonly UiKit.Surface _quickPage;
@@ -104,6 +105,8 @@ namespace Eleven.Host
         private Choice _choice;
         private string _via = "";
         private bool _reported;
+        private Vector2? _homeCentre;
+        private int _sampleFrame;
         private readonly UiKit.Action _career;
 
         // The pages (#160, #168): Home, Quick match, New career and the career's hub.
@@ -156,15 +159,14 @@ namespace Eleven.Host
             programme.style.flexShrink = 1;
             programme.style.minHeight = 0;
             _homePage.Content.Add(programme);
-            var panorama = new Image
+            _panorama = new Image
             {
                 image = PitchView.PixelTexture("ELEVEN", MatchArt.CoverWidth, MatchArt.CoverHeight, MatchArt.Cover()),
                 scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore,
             };
-            panorama.style.width = Length.Percent(100);
-            panorama.style.height = 192;
-            panorama.style.marginBottom = Spacing.L;
-            programme.Add(panorama);
+            _panorama.style.width = Length.Percent(100);
+            SizeCover(0, 0);
+            programme.Add(_panorama);
             _last = UiKit.Text(_theme, TypeScale.Body, "", Role.Text);
             _last.style.unityFontStyleAndWeight = FontStyle.Bold;
             _last.style.marginBottom = Spacing.M;
@@ -186,14 +188,6 @@ namespace Eleven.Host
             _buildLine.style.unityTextAlign = TextAnchor.MiddleCenter;
             _buildLine.style.marginTop = Spacing.M;
             programme.Add(_buildLine);
-            // Give short screens the same three routes without scrolling past a full poster.
-            _scrim.RegisterCallback<GeometryChangedEvent>(e =>
-            {
-                float available = _scrim.contentRect.height;
-                panorama.style.height = Mathf.Clamp(available - 282, 58, 282);
-                panorama.style.marginBottom = available < 400 ? 0 : Spacing.M;
-            });
-
             // Quick match: the two clubs, the size and the half, then Kick off.
             _quickPage = Page("Quick match page", "Quick match");
             ScrollView list = UiKit.MakeScroll();
@@ -267,6 +261,15 @@ namespace Eleven.Host
             _scrim.style.paddingRight = Spacing.M + right;
             _scrim.style.paddingBottom = Spacing.M + bottom;
             _scrim.style.paddingLeft = Spacing.M + left;
+            SizeCover(top, bottom);
+        }
+
+        // Size before the first layout so the buttons stay at their reported touch positions.
+        private void SizeCover(float top, float bottom)
+        {
+            float available = Screen.height / _ui.PixelsPerPoint - top - bottom - 2 * Spacing.M;
+            _panorama.style.height = Mathf.Clamp(available - 282, 58, 282);
+            _panorama.style.marginBottom = available < 400 ? 0 : Spacing.M;
         }
 
         /// <summary>Opens Home on its first page. <paramref name="via"/> says how, for the log: address or match.</summary>
@@ -350,6 +353,7 @@ namespace Eleven.Host
             _decisionsPage.Element.style.display = page == Shown.Contracts || page == Shown.TransferList ? DisplayStyle.Flex : DisplayStyle.None;
             _marketPage.Element.style.display = page == Shown.Market ? DisplayStyle.Flex : DisplayStyle.None;
             _reported = false;
+            _homeCentre = null;
 
             // Said once laid out: a page already shown may have changed its size (the hub after a
             // matchday), and a newly shown one reports on its first layout too.
@@ -514,6 +518,19 @@ namespace Eleven.Host
                 _ => _homePage,
             };
             if (!(page.Body.layout.width > 0)) return;
+            // ScrollView may settle over several layouts, including on return from a match.
+            // Report the touch positions only after two frames agree.
+            if (_page == Shown.Home)
+            {
+                Vector2 centre = _quick.Element.worldBound.center;
+                if (!_homeCentre.HasValue || _homeCentre.Value != centre || _sampleFrame == Time.frameCount)
+                {
+                    _homeCentre = centre;
+                    _sampleFrame = Time.frameCount;
+                    _scrim.schedule.Execute(Report).StartingIn(40);
+                    return;
+                }
+            }
             _reported = true;
             float s = _ui.PixelsPerPoint;
             string At(UiKit.Raised r)
