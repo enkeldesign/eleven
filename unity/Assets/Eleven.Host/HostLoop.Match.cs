@@ -30,6 +30,7 @@ namespace Eleven.Host
         // A quick match (#160): the two clubs and the half chosen on Home. The seed is the
         // address's when it gives one, else the kick-off's moment; either way it is logged and
         // the recording starts from the match's state, so a capture replays it.
+        private MatchdayRoster _roster;
         private bool _quick;
         private Eleven.Career.Club _quickHome;
         private Eleven.Career.Club _quickAway;
@@ -101,6 +102,7 @@ namespace Eleven.Host
         }
 
         // A match whose sides are clubs, named on the score panel: a quick match's or a career's.
+        private bool Watching => _careerMatch && !_career.HumanPlays;
         private bool Named => _quick || _careerMatch;
 
         // What RESET reads in a match.
@@ -287,6 +289,16 @@ namespace Eleven.Host
             _config = MatchConfig();
             _view.Use(_config);
             _view.ShowMatch(true, _perSide);
+            _hud?.ClubMatch(Named);
+            if (Named)
+            {
+                _input.Switch(ControlCandidate.ActionSurface);
+                _view.ClubMatch(true, HomeSheet.Shirt(_quickHome), HomeSheet.Visitors(_quickHome, _quickAway));
+                _roster = _careerMatch
+                    ? new MatchdayRoster(_career.World, _career.LineupFor(_careerFixture), _quickHome.Id)
+                    : new MatchdayRoster(QuickMatch.World, CareerSquads.Lineup(QuickMatch.World, _quickHome.Id, _quickAway.Id, _perSide), _quickHome.Id);
+            }
+            else _view.ClubMatch(false);
             _simulator = new Simulator(_config, _careerMatch
                 ? _career.MatchFor(_careerFixture, _matchSeed)
                 : _quick
@@ -302,7 +314,7 @@ namespace Eleven.Host
             _nextId = 0;
             _cueCause = SwitchCause.None;
             _switches = 0;
-            _hud?.ShowSwitch(_perSide > 1);
+            _hud?.ShowSwitch(_perSide > 1 && !Watching);
             _subRequested = false;
             _planAsked = 0;
             _hud?.Dashboard.Show(false);
@@ -320,7 +332,7 @@ namespace Eleven.Host
             UpdateMatchPanel();
             UpdateLayout(force: false);
             _hud?.SetMatchActions(true, false, ResetName);
-            _hud?.ShowStatus(Named ? $"{_quickHome.Name} v {_quickAway.Name}: kick-off. Attacking up." : $"{SideName(_perSide)} match: kick-off. Attacking up.");
+            _hud?.ShowStatus(Named ? $"{_quickHome.ShortName} v {_quickAway.ShortName}   ·   Attack up" : $"{SideName(_perSide)} match: kick-off. Attacking up.");
             Log(FormattableString.Invariant($"ELEVEN match started via={via} seed={_matchSeed} half={_config.HalfLength:F0}s tier={TierName(_opponentSkill)} config={_config.Hash:x16} start={_simulator.StateHash():x16} side={_perSide}"));
             if (_quick) Log(FormattableString.Invariant($"ELEVEN quick started home={_quickHome.Id} away={_quickAway.Id} side={_perSide} half={_config.HalfLength:F0}s seed={_matchSeed}"));
         }
@@ -443,6 +455,9 @@ namespace Eleven.Host
             _matchPaused = false;
             _config = _bench.Config;
             _view.Use(_config);
+            _roster = null;
+            _view.ClubMatch(false);
+            _hud?.ClubMatch(false);
             _view.ShowMatch(false);
             _perSide = 1;
             _hud?.ShowSwitch(false);
@@ -516,7 +531,7 @@ namespace Eleven.Host
             }
 
             _view.RenderSides(_mates, _opponents, theirKeeper);
-            _view.ShowNext(_perSide > 1 ? next : null);
+            _view.ShowNext(_perSide > 1 && !Watching ? next : null);
         }
 
         // Each footballer's action this frame (#101), chosen from the state and never written back.
@@ -532,9 +547,10 @@ namespace Eleven.Host
             PitchView.Drawn Of(int i)
             {
                 Eleven.Presentation.Pose pose = _poses.Of(s, i, _config, still);
-                return new PitchView.Drawn(pose, ActionPoses.Facing(s, i, pose));
+                return new PitchView.Drawn(pose, ActionPoses.Facing(s, i, pose), _roster?.Look(s.Players[i].Id) ?? 0);
             }
 
+            if (Named) _hud?.PlayerInfo(_roster, s.Players[me].Id, s.Players[me].Fatigue);
             PitchView.Drawn mine = Of(me), ownKeeper = default, theirKeeper = default;
             int home = s.Players[me].TeamId;
             for (int i = 0; i < s.Players.Length; i++)
@@ -557,7 +573,7 @@ namespace Eleven.Host
         // step's events and SWITCH's request (#93): recorded with it, so a replay needs no switcher.
         private Command WithSwitch(Command c)
         {
-            if (!_match || _perSide < 2 || _switcher == null) return c;
+            if (!_match || Watching || _perSide < 2 || _switcher == null) return c;
             bool manual = _switchRequested;
             _switchRequested = false;
             int target = _switcher.Decide(_simulator, _events, manual);
@@ -605,7 +621,7 @@ namespace Eleven.Host
             _accumulator = 0;
             _input.Clear();
             _hud?.SetMatchActions(true, _matchPaused, ResetName);
-            _hud?.ShowStatus(_matchPaused ? "Paused. The clock has stopped." : "Play on.");
+            if (!Named || !_matchPaused) _hud?.ShowStatus(_matchPaused ? "Paused. The clock has stopped." : "Play on.");
             Log(FormattableString.Invariant($"ELEVEN match {(_matchPaused ? "paused" : "resumed")} tick={_simulator.Tick} clock={_simulator.PeekState().Match.ClockTicks}"));
 
             // The dashboard (#128) is the paused match's view.
@@ -659,11 +675,13 @@ namespace Eleven.Host
             int clock = (int)(s.Match.ClockTicks * _config.TickSeconds);
             TeamState you = Array.Find(s.Teams, t => t.Id == OneVOne.HomeTeam), cpu = Array.Find(s.Teams, t => t.Id != OneVOne.HomeTeam);
             int yours = s.Teams[0].Id == OneVOne.HomeTeam ? 0 : 1;
+            PlayerState active = s.Players[Controlled(s)];
             return new MatchDashboard.View
             {
-                Score = $"You {you.Goals} – {cpu.Goals} CPU",
+                Score = Named ? QuickMatch.Score(_quickHome, you.Goals, cpu.Goals, _quickAway).Replace('–', '-') : $"You {you.Goals} – {cpu.Goals} CPU",
                 Clock = FormattableString.Invariant($"{clock / 60}:{clock % 60:00}"),
                 Half = HalfName(s),
+                Player = Named ? $"{_roster.Name(active.Id)}  ·  {_roster.Trait(active.Id)}/20  ·  Energy {1 - active.Fatigue:0%}" : "",
                 You = _recorder.Now(yours),
                 Cpu = _recorder.Now(1 - yours),
                 Plans = s.Tactics.Length > 0 ? MatchPlans.Names : null,
@@ -715,7 +733,13 @@ namespace Eleven.Host
                 switch (e.Kind)
                 {
                     case SimEventKind.Goal:
-                        _hud?.ShowStatus(FormattableString.Invariant($"GOAL! {(e.Other == OneVOne.HomeTeam ? "You" : "CPU")} {Score(s)}"));
+                        if (Named)
+                        {
+                            var club = e.Other == OneVOne.HomeTeam ? _quickHome : _quickAway;
+                            string credit = _roster.Credit(s.Ball.LastPlayedBy, club.Id);
+                            _hud?.ShowStatus($"GOAL!  {club.ShortName}  {Score(s)}  {credit}");
+                        }
+                        else _hud?.ShowStatus(FormattableString.Invariant($"GOAL! {(e.Other == OneVOne.HomeTeam ? "You" : "CPU")} {Score(s)}"));
                         Log(FormattableString.Invariant($"ELEVEN match goal team={e.Other} score={Score(s)} tick={s.Tick}"));
                         break;
                     case SimEventKind.HalfTime:

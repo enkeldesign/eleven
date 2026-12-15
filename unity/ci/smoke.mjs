@@ -892,6 +892,12 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
         && started[1] === quickPage[2] && started[2] === picked[2] && started[3] === '10' && match[2] === '10' && match[1] === started[5],
         `${started ? started[0].trim().replace('ELEVEN ', '') : 'no quick start'}; ${match ? match[0].trim().replace('ELEVEN ', '') : 'no match start'}`);
       const running = (await waitForLog(/ELEVEN match budget second=5 side=10 steps=(\d+) meanMs=(\S+) maxMs=(\S+)/, 60_000, fromKick))?.match ?? null;
+      const identity = lastLog(/ELEVEN club player id=(\d+) name=(.+) skill=(.+) energy=(\d+)/);
+      const positions = logs.filter(l => layoutPattern.test(l)).at(-1) ?? '';
+      check('the quick match identifies the active player, skill and energy',
+        !!identity && Number(identity[4]) <= 100, identity?.[0] ?? 'no named player');
+      check('the bench and capture actions reserve no pitch space',
+        positions.includes('bench=0,0,0,0') && positions.includes('feltWrong=0,0,0,0'), positions);
       check('the quick match plays', !!running, running ? running[0].trim().replace('ELEVEN ', '') : 'no budget line by the clock\'s fifth second');
       const panel = lastLog(/ELEVEN hud result fits=(\w+) .*/);
       check('the score panel, with the clubs\' names, fits', !!panel && panel[1] === 'yes', panel ? panel[0].trim().replace('ELEVEN hud ', '') : 'no result panel report');

@@ -112,6 +112,7 @@ namespace Eleven.Host
             if (maxViewAt >= 0) float.TryParse(url.Substring(maxViewAt + 8).Split('&')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out maxView);
             _view = new PitchView(_config, transform, mowing, Mathf.Clamp(ahead, 0, 40), Mathf.Clamp(maxView, 7, 60));
             // ?zoomOut=0.3&zoomIn=1.5&zoomHold=0.1&pan=0.25: the camera's easing (#139); 0 follows at once.
+            _view.ClubView = (float)UrlNumber(url, "clubView=", 13, 7, 17.5f);
             _view.Ease.OutSeconds = UrlNumber(url, "zoomOut=", _view.Ease.OutSeconds, 0, 5);
             _view.Ease.InSeconds = UrlNumber(url, "zoomIn=", _view.Ease.InSeconds, 0, 10);
             _view.Ease.Hold = UrlNumber(url, "zoomHold=", _view.Ease.Hold, 0, 0.5);
@@ -317,12 +318,13 @@ namespace Eleven.Host
             Command human = WithPlan(WithSubstitution(WithSwitch(_input.CommandFor(_simulator.Tick))));
             // A watched career match (Codex on #178): both sides are CPU, the kick-off taker on the
             // human's controller too, so a human command would double his and both would be lost.
-            if (!_careerMatch || _career.HumanPlays) _commands.Add(human);
+            if (!Watching) _commands.Add(human);
 
             // The keeper's brain decides his command on what he perceives (#69, INV-9), and it is
             // recorded with the player's, so a replay never runs it.
             KeeperControllers.Append(_simulator, _commands);
             AppendMatchControllers();
+            if (Watching) Touchline.Direct(_simulator.PeekState(), _commands, human);
             _events.Clear();
             _recording.Record(_commands); // as passed, before the simulation applies any assistance (INV-10)
             _simulator.Step(_commands, _events);
@@ -646,7 +648,7 @@ namespace Eleven.Host
                 _hud = new Hud(_ui, _trace, Relayout, ResetMatch, RunScenario, FeltWrongPressed, SaveCapture, KeepFeltWrong, VisibleRange, () => _bench, ApplyBench, SwitchModel,
                     () => _orientation != PitchOrientation.Practice, SwitchView, () => (int)_input.Active, index => SwitchControls((ControlCandidate)index),
                     () => ReadStored(PresetsKey), text => WriteStored(PresetsKey, text), () => _buildId,
-                    () => PlayIndex, SwitchPlay, () => _switchRequested = _match && _perSide > 1, AskSubstitution,
+                    () => PlayIndex, SwitchPlay, () => _switchRequested = _match && !Watching && _perSide > 1, AskSubstitution,
                     () => (int)_switchMode, SwitchSwitching, CopyCapturePressed, AskPlan);
                 _input.OverUi = _ui.IsOverUi;
 
@@ -791,6 +793,7 @@ namespace Eleven.Host
         {
             // Not over a sheet: the note sheet or the test bench covers the match.
             if (Event.current.type != EventType.Repaint || (_hud != null && _hud.ModalOpen)) return;
+            if (Named && (_matchPaused || Watching)) return;
             EnsureStyles();
 
             // The stick's vector is measured from where the thumb landed; its base is drawn as near
@@ -798,8 +801,8 @@ namespace Eleven.Host
             Vector2 origin = _input.StickActive ? _input.StickOrigin : _layout.StickRest;
             Vector2 stickCentre = _layout.KeepInStickZone(origin);
             Vector2 knob = stickCentre + (_input.StickActive ? _input.StickKnob - _input.StickOrigin : Vector2.zero);
-            Disc(stickCentre, _layout.StickRadius, HostPalette.ControlIdle);
-            Disc(knob, _layout.StickRadius * 0.45f, HostPalette.ControlActive);
+            Disc(stickCentre, _layout.StickRadius, Named ? HostPalette.Pad : HostPalette.ControlIdle);
+            Disc(knob, _layout.StickRadius * 0.45f, Named ? HostPalette.Marker : HostPalette.ControlActive);
 
             double charge = _input.Charge;
             bool recent = Time.realtimeSinceStartupAsDouble < _lastGestureUntil;
@@ -832,7 +835,9 @@ namespace Eleven.Host
             // ACTION (#28) or C's FIRE (#77): the whole right-hand area takes the gestures; the disc
             // marks where the thumb rests and says what the surface is doing.
             bool active = _input.ActionHeld || _input.Shaping;
-            Disc(_layout.KickCentre, _layout.KickRadius, active ? HostPalette.ControlActive : HostPalette.ControlIdle);
+            Disc(_layout.KickCentre, _layout.KickRadius, Named
+                ? (active ? HostPalette.Charging : HostPalette.KickPad)
+                : (active ? HostPalette.ControlActive : HostPalette.ControlIdle));
             string label = kicking ?? (recent ? _lastGesture : _input.Active == ControlCandidate.OneFire ? "FIRE" : "ACTION");
             GUI.Label(Square(_layout.KickCentre, _layout.KickRadius), label, _buttonStyle);
         }
@@ -856,7 +861,7 @@ namespace Eleven.Host
 
         private void Disc(Vector2 centre, float radius, Color colour)
         {
-            GUI.color = HostPalette.ControlOutline;
+            GUI.color = Named ? HostPalette.Marker : HostPalette.ControlOutline;
             float outline = radius + Mathf.Max(2f, radius * 0.06f);
             GUI.DrawTexture(new Rect(centre.x - outline, centre.y - outline, outline * 2, outline * 2), _view.Disc);
             GUI.color = colour;

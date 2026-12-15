@@ -78,13 +78,12 @@ namespace Eleven.Host
             public UiKit.Action Next;
             public Label Name;
             public Label Meta;
-            public VisualElement Shirt;
-            public VisualElement Shorts;
+            public Image Kit;
         }
 
         private readonly UiRoot _ui;
         private readonly bool _trace;
-        private readonly Theme _theme = Theme.Ordinary;
+        private readonly Theme _theme = Theme.Dark;
         private readonly Func<string> _build;
         private readonly Action<string> _keep;
         private readonly Action<Choice> _kickOff;
@@ -148,27 +147,52 @@ namespace Eleven.Host
 
             // Home: the name, what it is, the last result, then the two ways in.
             _homePage = Page("Home page", null);
-            Label name = UiKit.Text(_theme, TypeScale.Display, "Eleven", Role.TextHeading);
-            name.style.marginBottom = Spacing.S;
-            _homePage.Content.Add(name);
-            Label about = UiKit.Text(_theme, TypeScale.Body, "Pick two clubs and play them, or practise on the test bench.", Role.Text);
-            about.style.marginBottom = Spacing.M;
-            _homePage.Content.Add(about);
+            _homePage.Shadow.style.display = DisplayStyle.None;
+            UiKit.Border(_homePage.Body, 0);
+            _homePage.Body.style.paddingLeft = _homePage.Body.style.paddingRight = Spacing.S;
+            _homePage.Body.style.paddingTop = _homePage.Body.style.paddingBottom = 0;
+            _homePage.Actions.style.display = DisplayStyle.None;
+            var programme = UiKit.MakeScroll();
+            programme.style.flexShrink = 1;
+            programme.style.minHeight = 0;
+            _homePage.Content.Add(programme);
+            var panorama = new Image
+            {
+                image = PitchView.PixelTexture("ELEVEN", MatchArt.CoverWidth, MatchArt.CoverHeight, MatchArt.Cover()),
+                scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore,
+            };
+            panorama.style.width = Length.Percent(100);
+            panorama.style.height = 192;
+            panorama.style.marginBottom = Spacing.L;
+            programme.Add(panorama);
             _last = UiKit.Text(_theme, TypeScale.Body, "", Role.Text);
             _last.style.unityFontStyleAndWeight = FontStyle.Bold;
             _last.style.marginBottom = Spacing.M;
             _last.style.display = DisplayStyle.None;
-            _homePage.Content.Add(_last);
-            _buildLine = UiKit.Text(_theme, TypeScale.Small, "", Role.TextMuted);
-            _homePage.Content.Add(_buildLine);
-            _practice = UiKit.MakeAction(ui, _theme, ActionRole.Supporting, "Practice", Practise);
-            _career = UiKit.MakeAction(ui, _theme, ActionRole.Supporting, "Career", OpenCareer);
+            programme.Add(_last);
             _quick = UiKit.MakeAction(ui, _theme, ActionRole.Primary, "Quick match", ShowQuick);
-            _homePage.Actions.Add(_practice.Element);
-            _homePage.Actions.Add(_career.Element);
-            _homePage.Actions.Add(_quick.Element);
-            _homePage.Actions.style.flexWrap = Wrap.Wrap;
-            UiKit.Gaps(_homePage.Actions);
+            _career = UiKit.MakeAction(ui, _theme, ActionRole.Supporting, "Career", OpenCareer);
+            _practice = UiKit.MakeAction(ui, _theme, ActionRole.Utility, "Practice", Practise);
+            foreach (var button in new[] { _quick, _career, _practice })
+            {
+                button.Element.style.marginLeft = button.Element.style.marginRight = Spacing.S;
+                button.Element.style.marginTop = Spacing.S;
+                button.Element.style.marginBottom = Spacing.S;
+                button.Element.style.minHeight = 50;
+                button.Label.style.fontSize = TypeScale.Body.Size * UiRoot.TextScale;
+                programme.Add(button.Element);
+            }
+            _buildLine = UiKit.Text(_theme, TypeScale.Small, "", Role.TextMuted);
+            _buildLine.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _buildLine.style.marginTop = Spacing.M;
+            programme.Add(_buildLine);
+            // Give short screens the same three routes without scrolling past a full poster.
+            _scrim.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                float available = _scrim.contentRect.height;
+                panorama.style.height = Mathf.Clamp(available - 282, 58, 282);
+                panorama.style.marginBottom = available < 400 ? 0 : Spacing.M;
+            });
 
             // Quick match: the two clubs, the size and the half, then Kick off.
             _quickPage = Page("Quick match page", "Quick match");
@@ -197,8 +221,20 @@ namespace Eleven.Host
                 Log($"ELEVEN home pick half={index}");
             });
             list.Add(_halves.Element);
+            Label guide = UiKit.Text(_theme, TypeScale.Small, "Tap ACTION to pass. Flick to aim a kick. Hold first for power. Drag again to bend it.", Role.Text);
+            guide.style.marginTop = Spacing.M;
+            list.Add(guide);
             _back = UiKit.MakeAction(ui, _theme, ActionRole.Utility, "Back", ShowHome);
             _kick = UiKit.MakeAction(ui, _theme, ActionRole.Primary, "Kick off", KickOff);
+            _back.Element.RegisterCallback<FocusInEvent>(_ => list.ScrollTo(guide));
+            _kick.Element.RegisterCallback<FocusInEvent>(_ => list.ScrollTo(guide));
+            _quickPage.Element.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode != KeyCode.PageDown && e.keyCode != KeyCode.PageUp) return;
+                float delta = list.contentViewport.layout.height * (e.keyCode == KeyCode.PageDown ? 0.8f : -0.8f);
+                list.scrollOffset = new Vector2(0, Mathf.Max(0, list.scrollOffset.y + delta));
+                e.StopPropagation();
+            });
             _quickPage.Actions.Add(_back.Element);
             _quickPage.Actions.Add(_kick.Element);
             UiKit.Gaps(_quickPage.Actions);
@@ -268,9 +304,9 @@ namespace Eleven.Host
             if (_page != Shown.Home && _page != Shown.Quick) return CareerFocusOrder();
             if (_page == Shown.Home)
             {
-                order.Add(_practice.Element);
-                order.Add(_career.Element);
                 order.Add(_quick.Element);
+                order.Add(_career.Element);
+                order.Add(_practice.Element);
                 return order;
             }
 
@@ -373,17 +409,25 @@ namespace Eleven.Host
         private void ShowChoice()
         {
             ShowClub(_mine, Clubs[IndexOf(_choice.Home)]);
-            ShowClub(_theirs, Clubs[IndexOf(_choice.Away)]);
+            ShowClub(_theirs, Clubs[IndexOf(_choice.Away)], Clubs[IndexOf(_choice.Home)]);
             UiKit.Select(_theme, _sizes, _choice.Size);
             UiKit.Select(_theme, _halves, _choice.Half);
         }
 
-        private void ShowClub(Picker p, Club club)
+        internal static Strip Shirt(Club club) => new Strip(KitOf(club.Shirt), KitOf(club.Shorts));
+
+        internal static Strip Visitors(Club club, Club opponent) =>
+            Strip.Change(Shirt(club), KitOf(opponent.Shirt), KitOf(opponent.Shorts));
+
+        private void ShowClub(Picker p, Club club, Club home = null)
         {
+            Strip strip = home == null ? Shirt(club) : Visitors(home, club);
+            string change = strip.Shirt.Equals(KitOf(club.Shirt)) ? "" : " · Change kit";
             p.Name.text = club.Name;
-            p.Meta.text = FormattableString.Invariant($"{club.ShortName} · Division {club.Division}");
-            p.Shirt.style.backgroundColor = KitOf(club.Shirt).ToColor();
-            p.Shorts.style.backgroundColor = KitOf(club.Shorts).ToColor();
+            p.Meta.text = FormattableString.Invariant($"{club.ShortName} · Div {club.Division}{change}");
+            if (p.Kit.image != null) UnityEngine.Object.Destroy(p.Kit.image);
+            p.Kit.image = PitchView.PixelTexture(club.ShortName, MatchArt.Size, MatchArt.Size,
+                MatchArt.Player(Eleven.Presentation.Pose.Stand, 6, strip, club.Id % 3));
         }
 
         // A kit token's colour, from the design system's kit tier (#158).
@@ -432,12 +476,9 @@ namespace Eleven.Host
             p.Previous = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, $"Previous: {what}", () => step(-1), "<");
             p.Next = UiKit.MakeAction(_ui, _theme, ActionRole.Utility, $"Next: {what}", () => step(1), ">");
 
-            // The kit: shirt over shorts, each outlined so a white kit shows on the sheet.
-            var kit = new VisualElement { pickingMode = PickingMode.Ignore };
-            p.Shirt = Swatch(16);
-            p.Shorts = Swatch(10);
-            kit.Add(p.Shirt);
-            kit.Add(p.Shorts);
+            p.Kit = new Image { pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit };
+            p.Kit.style.width = p.Kit.style.height = 40;
+            p.Kit.style.flexShrink = 0;
 
             var words = new VisualElement { pickingMode = PickingMode.Ignore };
             words.style.flexGrow = 1;
@@ -448,24 +489,12 @@ namespace Eleven.Host
             words.Add(p.Meta);
 
             row.Add(p.Previous.Element);
-            row.Add(kit);
+            row.Add(p.Kit);
             row.Add(words);
             row.Add(p.Next.Element);
             UiKit.Gaps(row);
             p.Element.Add(row);
             return p;
-        }
-
-        private VisualElement Swatch(float height)
-        {
-            var s = new VisualElement { pickingMode = PickingMode.Ignore };
-            s.style.width = 24;
-            s.style.height = height;
-            s.style.marginBottom = 2;
-            UiKit.Border(s, 2);
-            UiKit.BorderColour(s, _theme[Role.Outline]);
-            UiKit.Radius(s, 3);
-            return s;
         }
 
         // Once the shown page has its layout: where its actions are, for the smoke test.

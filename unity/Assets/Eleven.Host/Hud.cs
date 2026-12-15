@@ -20,6 +20,10 @@ namespace Eleven.Host
     /// </summary>
     internal sealed class Hud
     {
+        private readonly UiKit.Surface _scoreboard, _playerCard;
+        private readonly Label _score, _period, _playerName, _ability;
+        private readonly VisualElement _energy;
+        private int _lastId, _lastEnergy;
         private const float StatusSeconds = 6f;
 
         // The build line's values change every frame where frames drop; a few updates a second read
@@ -108,6 +112,32 @@ namespace Eleven.Host
             _result.Element.style.display = DisplayStyle.None;
             ui.Root.Add(_result.Element);
             Measure(_result, n => n.Result, (n, v) => n.Result = v);
+
+            _scoreboard = UiKit.MakeHudPanel(Theme.Dark);
+            _score = UiKit.Text(Theme.Dark, TypeScale.Title, "");
+            _period = UiKit.Text(Theme.Dark, TypeScale.Small, "", Role.StateWarning);
+            _score.style.unityTextAlign = _period.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _scoreboard.Content.Add(_score);
+            _scoreboard.Content.Add(_period);
+            _scoreboard.Element.style.display = DisplayStyle.None;
+            ui.Root.Add(_scoreboard.Element);
+            Measure(_scoreboard, n => n.Result, (n, v) => n.Result = v);
+
+            _playerCard = UiKit.MakeHudPanel(Theme.Dark);
+            _playerName = UiKit.Text(Theme.Dark, TypeScale.Label, "");
+            _ability = UiKit.Text(Theme.Dark, TypeScale.Small, "");
+            _playerCard.Content.Add(_playerName);
+            _playerCard.Content.Add(_ability);
+            var track = new VisualElement { pickingMode = PickingMode.Ignore };
+            track.style.height = 4;
+            track.style.marginTop = 3;
+            track.style.backgroundColor = Theme.Dark[Role.ActionNeutral].ToColor();
+            _energy = new VisualElement { pickingMode = PickingMode.Ignore };
+            _energy.style.height = 4;
+            track.Add(_energy);
+            _playerCard.Content.Add(track);
+            _playerCard.Element.style.display = DisplayStyle.None;
+            ui.Root.Add(_playerCard.Element);
 
             // THIS FELT WRONG is the one forward action over the match; a key that closed the note
             // sheet must not press it again behind the sheet. SAVE CAPTURE supports it, and shows once
@@ -198,6 +228,12 @@ namespace Eleven.Host
             tree.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (_trace) Log($"ELEVEN ui key code={e.keyCode} char={(int)e.character}");
+                if (Dashboard.Shown && !ModalOpen && (e.keyCode == KeyCode.PageUp || e.keyCode == KeyCode.PageDown))
+                {
+                    Dashboard.Page(e.keyCode == KeyCode.PageUp ? -1 : 1);
+                    e.StopPropagation();
+                    return;
+                }
                 if (e.keyCode != KeyCode.Tab && e.character != '\t') return;
                 // The key moves focus; its character, which may come as a separate event, goes nowhere.
                 if (e.keyCode == KeyCode.Tab) MoveFocus(e.shiftKey ? -1 : 1);
@@ -334,7 +370,45 @@ namespace Eleven.Host
         }
 
         // Whether an action takes focus when nothing covers the HUD: a hidden one doesn't.
-        private bool Focusable(UiKit.Action a) => a == SaveCapture || a == CopyCapture ? _saveShown : a == Switch ? _switchShown : a != Subs || _subsShown;
+        private bool Focusable(UiKit.Action a)
+        {
+            if (Needs.ClubMatch && (a == TestBench || a == FeltWrong || a == SaveCapture || a == CopyCapture)) return false;
+            if (a == SaveCapture || a == CopyCapture) return _saveShown;
+            return a == Switch ? _switchShown : a != Subs || _subsShown;
+        }
+
+        public void ClubMatch(bool shown)
+        {
+            if (Needs.ClubMatch == shown) return;
+            Needs.ClubMatch = shown;
+            Subs.Element.style.visibility = Switch.Element.style.visibility = Visibility.Visible;
+            Needs.Result = Vector2.zero;
+            _lastId = _lastEnergy = -1;
+            _build.Element.style.display = shown ? DisplayStyle.None : DisplayStyle.Flex;
+            _scoreboard.Element.style.display = _playerCard.Element.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            _result.Element.style.display = DisplayStyle.None;
+            foreach (var a in new[] { TestBench, FeltWrong, SaveCapture, CopyCapture })
+            {
+                a.Element.style.display = shown ? DisplayStyle.None : DisplayStyle.Flex;
+                a.Element.focusable = !ModalOpen && Focusable(a);
+            }
+            _relayout();
+        }
+
+        public void PlayerInfo(MatchdayRoster roster, int id, double fatigue)
+        {
+            int value = Mathf.Clamp(Mathf.RoundToInt((float)((1 - fatigue) * 100)), 0, 100);
+            if (id == _lastId && value == _lastEnergy) return;
+            string name = roster.Name(id);
+            _playerCard.Element.style.display = name.Length == 0 || _layout.Footballer.width <= 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            Set(_playerName, name.ToUpperInvariant());
+            Set(_ability, $"{roster.Trait(id)}  ·  {value}%");
+            _energy.style.width = Length.Percent(value);
+            _energy.style.backgroundColor = Theme.Dark[value < 30 ? Role.StateWarning : Role.StateSuccess].ToColor();
+            if (_trace && _lastId != id) Log($"ELEVEN club player id={id} name={name} skill={roster.Trait(id)} energy={value}");
+            _lastId = id;
+            _lastEnergy = value;
+        }
 
         public UiKit.Action SaveCapture { get; }
 
@@ -360,7 +434,7 @@ namespace Eleven.Host
         }
 
         /// <summary>Whether a press on SAVE CAPTURE would save now: shown, and not behind a sheet.</summary>
-        public bool SaveActive => _saveShown && !ModalOpen;
+        public bool SaveActive => _saveShown && !Needs.ClubMatch && !ModalOpen;
 
         /// <summary>The build panel's laid-out size in points, for the trace line (it must not jitter).</summary>
         public string BuildSize => FormattableString.Invariant($"{_build.Element.layout.width:F0}x{_build.Element.layout.height:F0}");
@@ -370,6 +444,13 @@ namespace Eleven.Host
         {
             _layout = layout;
             float row = layout.BuildLabel.width;
+            if (Needs.ClubMatch)
+            {
+                _ui.PlaceAuto(_scoreboard.Element, layout.Result.position, layout.Result.width);
+                _scoreboard.Element.style.width = layout.Result.width / _ui.PixelsPerPoint;
+                _playerCard.Element.style.display = layout.Footballer.width > 0 && _playerName.text.Length != 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (layout.Footballer.width > 0) _ui.Place(_playerCard.Element, layout.Footballer);
+            }
             _ui.PlaceAuto(_build.Element, layout.BuildLabel.position, row);
             _ui.Place(Reset.Element, layout.ResetButton);
             _ui.Place(Run.Element, layout.RunButton);
@@ -387,7 +468,10 @@ namespace Eleven.Host
             // short by the match's controls (SUBS and SWITCH at eleven a side) still holds it.
             float statusBand = layout.StatusArea.yMax - layout.PlayArea.yMin;
             float dashTop = layout.PlayArea.y + statusBand;
-            Dashboard.Place(new Rect(layout.PlayArea.x, dashTop, layout.PlayArea.width, Mathf.Max(0, layout.Safe.yMax - dashTop)), layout.Padding);
+            Rect dashboard = Needs.ClubMatch
+                ? new Rect(layout.Safe.x, layout.PlayArea.y, layout.Safe.width, layout.Safe.yMax - layout.PlayArea.y)
+                : new Rect(layout.PlayArea.x, dashTop, layout.PlayArea.width, Mathf.Max(0, layout.Safe.yMax - dashTop));
+            Dashboard.Place(dashboard, layout.Padding);
 
             // The sheets keep clear of a notch and a home indicator too (#31): the screen's unsafe
             // edges, in points, are added to their margins.
@@ -430,10 +514,11 @@ namespace Eleven.Host
                 Report(_build, "build");
             }
 
-            if (_reportResult && Settled(_result, Needs.Result, _layout.Result.position))
+            var panel = Needs.ClubMatch ? _scoreboard : _result;
+            if (_reportResult && Settled(panel, Needs.Result, _layout.Result.position))
             {
                 _reportResult = false;
-                Report(_result, "result");
+                Report(panel, "result");
             }
         }
 
@@ -443,6 +528,12 @@ namespace Eleven.Host
         /// </summary>
         public void ShowMatch(string score, string clock, string half)
         {
+            if (Needs.ClubMatch)
+            {
+                Set(_score, score.Replace('–', '-'));
+                Set(_period, $"{clock}   {half}");
+                return;
+            }
             Set(_scenario.Name, "SCORE");
             Set(_digest.Name, "CLOCK");
             Set(_final.Name, "HALF");
@@ -484,6 +575,13 @@ namespace Eleven.Host
         /// </summary>
         public void SetMatchActions(bool match, bool paused, string matchReset = "New match")
         {
+            if (Needs.ClubMatch)
+            {
+                _status.Element.style.display = DisplayStyle.None;
+                Subs.Element.focusable = !paused && _subsShown;
+                Switch.Element.focusable = !paused && _switchShown;
+                Subs.Element.style.visibility = Switch.Element.style.visibility = paused ? Visibility.Hidden : Visibility.Visible;
+            }
             Relabel(Reset, match ? matchReset : "Reset");
             Relabel(Run, match ? (paused ? "Resume" : "Pause") : "Run scenario");
         }
@@ -510,6 +608,11 @@ namespace Eleven.Host
         /// <summary>The status line: states what just happened for a few seconds, without taking input.</summary>
         public void ShowStatus(string text)
         {
+            if (Needs.ClubMatch && (Dashboard.Shown || Run.Text == "Resume"))
+            {
+                _status.Element.style.display = DisplayStyle.None;
+                return;
+            }
             _status.Title.text = text;
             _status.Element.style.display = DisplayStyle.Flex;
             _statusUntil = Time.realtimeSinceStartup + StatusSeconds;

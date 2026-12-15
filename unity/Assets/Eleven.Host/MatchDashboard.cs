@@ -20,7 +20,7 @@ namespace Eleven.Host
         /// <summary>What the dashboard shows, read from the match by the host.</summary>
         public struct View
         {
-            public string Score, Clock, Half;
+            public string Score, Clock, Half, Player;
             public SideMetrics You, Cpu;
 
             /// <summary>The plans' names, or none at a size without plans.</summary>
@@ -178,9 +178,12 @@ namespace Eleven.Host
             _sheet.Element.style.maxHeight = Mathf.Max(Interaction.MinTarget, playArea.height - 2 * padding) / s;
         }
 
+        public void Page(int direction) =>
+            _scroll.scrollOffset = new Vector2(0, Mathf.Max(0, _scroll.scrollOffset.y + direction * _scroll.contentViewport.layout.height * 0.8f));
+
         public void Update(View v)
         {
-            Set(_line, $"{v.Score} · {v.Clock} · {v.Half}");
+            Set(_line, $"{v.Score} · {v.Clock} · {v.Half}" + (string.IsNullOrEmpty(v.Player) ? "" : "\n" + v.Player));
             string[] you = Figures(v.You), cpu = Figures(v.Cpu);
             for (int i = 0; i < Rows.Length; i++)
             {
