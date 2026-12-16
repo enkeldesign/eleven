@@ -32,10 +32,10 @@ namespace Eleven.Host
 
             public string ToText() => FormattableString.Invariant($"home={Home},away={Away},size={Size},half={Half}");
 
-            /// <summary>The choices kept on an earlier visit, each checked; the first two clubs, 5v5 and 2 min otherwise.</summary>
+            /// <summary>The choices kept on an earlier visit, each checked; the first two clubs, 11v11 and 2 min otherwise.</summary>
             public static Choice Parse(string text, IReadOnlyList<Club> clubs)
             {
-                var c = new Choice { Home = clubs[0].Id, Away = clubs[1].Id, Size = 0, Half = 1 };
+                var c = new Choice { Home = clubs[0].Id, Away = clubs[1].Id, Size = 1, Half = 1 };
                 if (string.IsNullOrEmpty(text)) return c;
                 int home = c.Home, away = c.Away, size = c.Size, half = c.Half;
                 foreach (string part in text.Split(','))
@@ -552,7 +552,7 @@ namespace Eleven.Host
             }
 
             Log(FormattableString.Invariant(
-                $"ELEVEN home shown page=quick clubs={Clubs.Count} mine={_choice.Home} theirs={_choice.Away} size={_choice.Size} half={_choice.Half} theirsNext={At(_theirs.Next)} size1={At(_sizes.Segments[1])} kickoff={At(_kick)}"));
+                $"ELEVEN home shown page=quick clubs={Clubs.Count} mine={_choice.Home} theirs={_choice.Away} size={_choice.Size} half={_choice.Half} theirsNext={At(_theirs.Next)} size1={At(_sizes.Segments[1])} kickoff={At(_kick)} size0={At(_sizes.Segments[0])}"));
         }
 
         private static void Log(string message) => Debug.Log(message);

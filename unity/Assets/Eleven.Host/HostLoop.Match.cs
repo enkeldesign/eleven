@@ -245,6 +245,9 @@ namespace Eleven.Host
         /// <summary>Whether a match is being played rather than practice.</summary>
         public bool InMatch => _match;
 
+        private OffBall _clubSupport = OffBall.Angles;
+        private OffBall SupportPolicy => Named ? _clubSupport : OffBall.Shape;
+
         private void ReadMatchOptions(string url)
         {
             int halfAt = url.IndexOf("half=", StringComparison.Ordinal);
@@ -253,6 +256,7 @@ namespace Eleven.Host
                 _halfLength = Math.Max(60, Math.Min(600, half));
             }
 
+            if (url.Contains("support=shape")) _clubSupport = OffBall.Shape;
             _knockout = url.Contains("knockout=1");
             int seedAt = url.IndexOf("seed=", StringComparison.Ordinal);
             if (seedAt >= 0 && ulong.TryParse(url.Substring(seedAt + 5).Split('&', '#')[0], out ulong seed))
@@ -337,6 +341,7 @@ namespace Eleven.Host
             _hud?.SetMatchActions(true, false, ResetName);
             _hud?.ShowStatus(Named ? $"{_quickHome.ShortName} v {_quickAway.ShortName}   ·   Attack up" : $"{SideName(_perSide)} match: kick-off. Attacking up.");
             Log(FormattableString.Invariant($"ELEVEN match started via={via} seed={_matchSeed} half={_config.HalfLength:F0}s tier={TierName(_opponentSkill)} config={_config.Hash:x16} start={_simulator.StateHash():x16} side={_perSide}"));
+            Log($"ELEVEN match support={SupportPolicy}");
             if (_quick) Log(FormattableString.Invariant($"ELEVEN quick started home={_quickHome.Id} away={_quickAway.Id} side={_perSide} half={_config.HalfLength:F0}s seed={_matchSeed} controls={_input.Name}"));
         }
 
@@ -718,7 +723,7 @@ namespace Eleven.Host
         private void AppendMatchControllers()
         {
             if (!_match) return;
-            CpuControllers.Append(_simulator, _commands);
+            CpuControllers.Append(_simulator, _commands, SupportPolicy);
             RestartControllers.Append(_simulator, _commands);
 
             // The CPU side's manager (#110), by his own profile in a career or quick match (#182);

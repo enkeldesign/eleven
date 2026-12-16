@@ -3,6 +3,9 @@ using System.Collections.Generic;
 
 namespace Eleven.Simulation
 {
+    /// <summary>Outfield controller policy. Plans are recorded as commands before the step.</summary>
+    public enum OffBall { Shape, Angles }
+
     /// <summary>
     /// What a keeper perceives (#69, INV-9): his own body, phase and capabilities, and the ball as
     /// seen now. No command, no other controller's input, no wind-up intent, no seed and no
@@ -162,8 +165,9 @@ namespace Eleven.Simulation
 
         internal OutfieldObservation(long tick, Vec2 position, Vec2 velocity, double heading, double maxSpeed, bool kicking,
             Vec3 ballPosition, Vec3 ballVelocity, Vec3 ballSpin, SeenHolder holder, bool bothGoals, SeenPlayer[] others, double reactionDelay = 0,
-            int slot = 0, int sideSize = 0, double fatigue = 0, bool injured = false, Formation formation = Formation.FourFourTwo, SeenTactic? tactic = null)
+            int slot = 0, int sideSize = 0, double fatigue = 0, bool injured = false, Formation formation = Formation.FourFourTwo, SeenTactic? tactic = null, OffBall policy = OffBall.Shape)
         {
+            Policy = policy;
             Formation = formation;
             Tactic = tactic ?? new SeenTactic(TeamTactic.Reference(0, formation), TeamTactic.Reference(0, formation), 1);
             Injured = injured;
@@ -213,6 +217,8 @@ namespace Eleven.Simulation
 
         /// <summary>His side's tactical plan (#126), as it settles from the last.</summary>
         public SeenTactic Tactic { get; }
+
+        public OffBall Policy { get; }
 
         /// <summary>0–1, his own fatigue (#100). Others' he reads only as the speed he sees.</summary>
         public double Fatigue { get; }
@@ -310,7 +316,7 @@ namespace Eleven.Simulation
         /// in <paramref name="state"/> (#83). His errors are drawn from the counter-based stream for
         /// this tick and this footballer (INV-6), so the same state gives the same observation.
         /// </summary>
-        public static OutfieldObservation OfOutfielder(SimState state, int cpu)
+        public static OutfieldObservation OfOutfielder(SimState state, int cpu, OffBall policy = OffBall.Shape)
         {
             CpuState c = state.Cpus[cpu];
             PlayerState body = Array.Find(state.Players, p => p.Id == c.PlayerId);
@@ -352,9 +358,9 @@ namespace Eleven.Simulation
             foreach (PlayerState p in state.Players) if (p.TeamId == body.TeamId && p.Slot > 0) side++;
             return turned
                 ? new OutfieldObservation(state.Tick, Turn(body.Position), Turn(body.Velocity), body.Heading > 0 ? body.Heading - Math.PI : body.Heading + Math.PI,
-                    body.Capabilities.MaxSpeed, kicking, Turn(ballSeen), Turn(ball.Velocity), Turn(ball.Spin), holder, state.Teams.Length == 2, others.ToArray(), body.Skill.ReactionDelay, body.Slot, side, body.Fatigue, body.Injury == InjuryLevel.Minor, FormationOf(state, body.TeamId), TacticOf(state, body.TeamId))
+                    body.Capabilities.MaxSpeed, kicking, Turn(ballSeen), Turn(ball.Velocity), Turn(ball.Spin), holder, state.Teams.Length == 2, others.ToArray(), body.Skill.ReactionDelay, body.Slot, side, body.Fatigue, body.Injury == InjuryLevel.Minor, FormationOf(state, body.TeamId), TacticOf(state, body.TeamId), policy)
                 : new OutfieldObservation(state.Tick, body.Position, body.Velocity, body.Heading, body.Capabilities.MaxSpeed, kicking,
-                    ballSeen, ball.Velocity, ball.Spin, holder, state.Teams.Length == 2, others.ToArray(), body.Skill.ReactionDelay, body.Slot, side, body.Fatigue, body.Injury == InjuryLevel.Minor, FormationOf(state, body.TeamId), TacticOf(state, body.TeamId));
+                    ballSeen, ball.Velocity, ball.Spin, holder, state.Teams.Length == 2, others.ToArray(), body.Skill.ReactionDelay, body.Slot, side, body.Fatigue, body.Injury == InjuryLevel.Minor, FormationOf(state, body.TeamId), TacticOf(state, body.TeamId), policy);
         }
 
         /// <summary>A side's tactical plan (#126) as its footballers see it: their own side's, settling.</summary>
@@ -442,7 +448,7 @@ namespace Eleven.Simulation
     /// </summary>
     public static class CpuControllers
     {
-        public static void Append(Simulator simulator, System.Collections.Generic.List<Command> commands)
+        public static void Append(Simulator simulator, System.Collections.Generic.List<Command> commands, OffBall policy = OffBall.Shape)
         {
             SimState state = simulator.PeekState();
             long tick = state.Tick;
@@ -456,7 +462,7 @@ namespace Eleven.Simulation
                 CpuPlan? plan = null;
                 if (cpu.MayDecide(tick))
                 {
-                    OutfieldObservation seen = Perception.OfOutfielder(state, i);
+                    OutfieldObservation seen = Perception.OfOutfielder(state, i, policy);
                     plan = Perception.InWorld(AI.OutfieldBrain.Decide(seen, simulator.Config), Perception.AttackSign(state, body.TeamId));
                 }
 

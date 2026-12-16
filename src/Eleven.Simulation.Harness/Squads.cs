@@ -176,6 +176,54 @@ namespace Eleven.Simulation.Harness
         public int HomeGoals, AwayGoals;
         public int Passes, PassesCompleted;
 
+        // Local space in live play (#227). A snapshot of passing geometry, not pass prediction.
+        public int CarrierSamples, Crowded, ClearOutlet, TacklesWon;
+
+        public void SampleSpace(SimState s)
+        {
+            if (s.Ball.HeldBy != 0 || s.Ball.Position.Z > 1) return;
+            Vec2 ball = s.Ball.Position.Horizontal;
+            int carrier = -1;
+            double nearest = 1.6 * 1.6;
+            for (int i = 0; i < s.Players.Length; i++)
+            {
+                PlayerState p = s.Players[i];
+                if (p.Off || p.Slot == 0) continue;
+                double d = (p.Position - ball).LengthSquared;
+                if (d >= nearest) continue;
+                nearest = d;
+                carrier = i;
+            }
+            if (carrier < 0) return;
+
+            PlayerState body = s.Players[carrier];
+            bool crowded = false, outlet = false;
+            foreach (PlayerState mate in s.Players)
+            {
+                if (mate.Off || mate.Slot == 0 || mate.Id == body.Id || mate.TeamId != body.TeamId) continue;
+                Vec2 lane = mate.Position - ball;
+                if ((mate.Position - body.Position).LengthSquared < 16) crowded = true;
+                if (outlet || lane.LengthSquared < 25 || lane.LengthSquared > 324) continue;
+                bool clear = true;
+                foreach (PlayerState defender in s.Players)
+                {
+                    if (defender.Off || defender.TeamId == body.TeamId) continue;
+                    Vec2 to = defender.Position - ball;
+                    double t = (to.X * lane.X + to.Y * lane.Y) / lane.LengthSquared;
+                    if ((defender.Position - mate.Position).LengthSquared < 9 ||
+                        (t > 0 && t < 1 && (to - lane * t).LengthSquared < 1.5 * 1.5))
+                    {
+                        clear = false;
+                        break;
+                    }
+                }
+                outlet = clear;
+            }
+            CarrierSamples++;
+            if (crowded) Crowded++;
+            if (outlet) ClearOutlet++;
+        }
+
         /// <summary>How often the ball went from one side's feet to the other's.</summary>
         public int Possessions;
 
@@ -305,7 +353,7 @@ namespace Eleven.Simulation.Harness
             return new Command(controllerId, s.Tick, move, kick, switchTo: switchTo);
         }
 
-        public static SquadTrial One(SimConfig config, int perSide, ulong seed, bool seat = false, SwitchMode mode = SwitchMode.Auto)
+        public static SquadTrial One(SimConfig config, int perSide, ulong seed, bool seat = false, SwitchMode mode = SwitchMode.Auto, OffBall policy = OffBall.Shape, bool sampleSpace = false)
         {
             var sim = new Simulator(config, Squads.Match(config, seed, perSide, bothCpu: !seat));
             var recorder = new MatchRecorder();
@@ -335,7 +383,7 @@ namespace Eleven.Simulation.Harness
 
                 events.Clear();
                 KeeperControllers.Append(sim, commands);
-                CpuControllers.Append(sim, commands);
+                CpuControllers.Append(sim, commands, policy);
                 RestartControllers.Append(sim, commands);
                 ManagerControllers.Append(sim, commands);
                 sim.Step(commands, events);
@@ -344,6 +392,7 @@ namespace Eleven.Simulation.Harness
                 if (seat) pressing = trial.CountPressOf(seatPlayer, sim.ChallengeReports, events, pressing, config.ChallengeRange);
                 foreach (SimEvent e in events)
                 {
+                    if (e.Kind == SimEventKind.ChallengeWon || e.Kind == SimEventKind.SlideWon) trial.TacklesWon++;
                     if (e.Kind == SimEventKind.Substituted)
                     {
                         // The substitute's side, and the match clock's minute as a share of the match scaled to 90.
@@ -375,6 +424,7 @@ namespace Eleven.Simulation.Harness
                 }
 
                 bool live = s.Restart.Phase == RestartPhase.Live && (s.Match.Phase == MatchPhase.FirstHalf || s.Match.Phase == MatchPhase.SecondHalf);
+                if (sampleSpace && live && s.Tick % Math.Max(1, config.TickRate / 5) == 0) trial.SampleSpace(s);
                 if (live && s.Tick % config.TickRate == 0 && perSide > 1)
                 {
                     spacing += Spacing(s, Squads.HomeTeam) + Spacing(s, Squads.AwayTeam);
