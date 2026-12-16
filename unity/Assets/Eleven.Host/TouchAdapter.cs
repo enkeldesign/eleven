@@ -108,6 +108,7 @@ namespace Eleven.Host
         /// <summary>Whether a press on ACTION shapes the ball now: set from the state after each frame's steps.</summary>
         public bool ShapingOpen
         {
+            get => _gestures.Current.ShapingOpen;
             set => _gestures.ShapingOpen = value;
         }
 
@@ -147,6 +148,8 @@ namespace Eleven.Host
 
         /// <summary>Cancels every gesture in progress, for a reset, a retry or a sheet opening: no phantom command follows.</summary>
         public void Clear() => _gestures.Cancel();
+
+        public void ChangePlayer() => _gestures.Current.ChangePlayer();
 
         public void Dispose()
         {

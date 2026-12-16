@@ -45,6 +45,31 @@ namespace Eleven.Simulation.Tests
         private static bool Neutral(Command c) => !c.Kick.HasValue && !c.QuickPass && c.Aftertouch.X == 0 && c.Aftertouch.Y == 0;
 
         [Fact]
+        public void Changing_player_keeps_the_live_stick_but_drops_actions_until_lift()
+        {
+            var a = Adapter();
+            Command before = Feed(a, 0, Down(1, 80, 200, 0), To(1, 100, 170, .1), Down(2, 300, 200, .1));
+            Assert.NotEqual(Vec2.Zero, before.Move);
+            a.ChangePlayer();
+            Assert.Equal(before.Move, a.CommandFor(1).Move);
+            Assert.Equal(80, a.StickOriginX);
+            a.ChangePlayer();
+            Command next = Feed(a, 2, Up(2, 370, 200, .2));
+            Assert.True(Neutral(next));
+            Assert.Equal(before.Move, next.Move);
+            Assert.NotEqual(next.Move, Feed(a, 3, To(1, 50, 200, .3)).Move);
+            Assert.Equal(Vec2.Zero, Feed(a, 4, Up(1, 50, 200, .4)).Move);
+            a.Feed(Down(2, 300, 200, .5));
+            a.Feed(Up(2, 300, 200, .55));
+            a.ChangePlayer();
+            Assert.True(Neutral(a.CommandFor(5)));
+            a.ShapingOpen = true;
+            Assert.NotEqual(Vec2.Zero, Feed(a, 6, Down(3, 300, 200, .6), To(3, 300, 100, .65)).Aftertouch);
+            a.ChangePlayer();
+            Assert.True(Neutral(Feed(a, 7, To(3, 300, 80, .7), Up(3, 300, 80, .8))));
+        }
+
+        [Fact]
         public void A_tap_asks_for_the_assisted_quick_pass()
         {
             Command c = Feed(Adapter(), 0, Down(1, 300, 200, 0), Up(1, 301, 200, 0.08));

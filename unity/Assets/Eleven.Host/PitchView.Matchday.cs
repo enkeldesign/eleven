@@ -9,7 +9,7 @@ namespace Eleven.Host
     internal sealed partial class PitchView
     {
         private GameObject _ground;
-        private Sprite _football;
+        private Sprite _football, _ballPointer;
         private bool _clubs;
         private readonly TeamSheet[] _sheets = { new TeamSheet(), new TeamSheet(), new TeamSheet(), new TeamSheet() };
 
@@ -81,9 +81,10 @@ namespace Eleven.Host
         private TeamSheet Team(Color kit) =>
             _sheets[kit == HostPalette.Player ? 0 : kit == HostPalette.Opponent ? 1 : kit == HostPalette.Keeper ? 2 : 3];
 
-        public void ClubMatch(bool shown, Strip home = default, Strip away = default)
+        public void ClubMatch(bool shown, Strip home = default, Strip away = default, bool watching = false)
         {
             _clubs = shown;
+            _followPlayer = shown && !watching;
             if (shown && _ground == null) Ground();
             if (_ground != null) _ground.SetActive(shown);
             SpriteRenderer ball = _ball.GetComponent<SpriteRenderer>();
@@ -98,6 +99,7 @@ namespace Eleven.Host
 
         private void Ground()
         {
+            _ballPointer = Tile("Ball direction", MatchArt.Size, MatchArt.Size, MatchArt.BallPointer());
             _football = Tile("Match ball", 12, 12, MatchArt.Football());
             _ground = new GameObject("Matchday");
             Transform root = _ground.transform;

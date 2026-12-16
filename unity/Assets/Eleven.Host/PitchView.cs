@@ -130,7 +130,8 @@ namespace Eleven.Host
         public int CuesShown => _cuesShown;
 
         // Half the short axis in metres for a club match, measured separately from practice.
-        public float ClubView { get; set; } = 13f;
+        public float ClubView { get; set; } = 11f;
+        private bool _followPlayer;
         private float _ballDiameter;
         private Vector3 _ballShown;
         private PitchOrientation _orientation = PitchOrientation.Practice;
@@ -404,17 +405,19 @@ namespace Eleven.Host
                 Cue(_keeper, HostPalette.Keeper, layout, ref shown);
             }
 
+            // The arrow points to the ball even when a long pass takes it beyond team cue range.
+            if (_followPlayer) Cue(_ball, Color.white, layout, ref shown, true);
             for (int i = shown; i < _cues.Count; i++) _cues[i].gameObject.SetActive(false);
             _cuesShown = shown;
         }
 
-        private void Cue(Transform footballer, Color colour, in HudLayout layout, ref int shown)
+        private void Cue(Transform footballer, Color colour, in HudLayout layout, ref int shown, bool ball = false)
         {
             if (!footballer.gameObject.activeSelf) return;
             Vector3 screen = _camera.WorldToScreenPoint(footballer.position);
-            Rect play = layout.PlayArea;
+            Rect play = ball ? FramingArea(layout) : layout.PlayArea;
             Eleven.Presentation.EdgeCue? cue = Eleven.Presentation.EdgeCues.Place(screen.x, layout.ScreenHeight - screen.y, play.x, play.y, play.width, play.height,
-                _pixelsPerMetre, PixelsPerPoint, CueReach);
+                _pixelsPerMetre, PixelsPerPoint, ball ? double.PositiveInfinity : CueReach);
             if (!cue.HasValue) return;
             if (shown == _cues.Count)
             {
@@ -425,7 +428,8 @@ namespace Eleven.Host
             SpriteRenderer r = _cues[shown++];
             Eleven.Presentation.EdgeCue c = cue.Value;
             _placed.Add(System.FormattableString.Invariant($"{c.X:F0},{c.Y:F0},{c.Size:F0}"));
-            r.sprite = _clubs ? Team(colour).Pointer : _cueSprite;
+            r.sortingOrder = ball ? 7 : 6;
+            r.sprite = ball ? _ballPointer : _clubs ? Team(colour).Pointer : _cueSprite;
             r.color = _clubs ? Color.white : colour;
             r.gameObject.SetActive(true);
             Vector3 world = _camera.ScreenToWorldPoint(new Vector3((float)c.X, layout.ScreenHeight - (float)c.Y, 10));
@@ -647,6 +651,14 @@ namespace Eleven.Host
                 $"orientation={_orientation} up={(_orientation.Up > 0 ? "+x" : "-x")} player={At(_player.localPosition)} attacked={At(attacked)} goal={At(goal)} posts={At(_leftPost.localPosition)};{At(_rightPost.localPosition)} ahead={_ahead:F1}m across={_across:F1}m ppm={_pixelsPerMetre:F2} playerPx={PlayerDiameter * _pixelsPerMetre:F1} ballPx={_ballDiameter * _pixelsPerMetre:F1} maxview={_maxHalfExtent:F1}m zoomOut={Ease.OutSeconds:F2} zoomIn={Ease.InSeconds:F2} zoomHold={Ease.Hold:F2} pan={Ease.PanSeconds:F2}");
         }
 
+        // Camera and ball direction share the same space below the status line (#53, #225).
+        private static Rect FramingArea(in HudLayout layout)
+        {
+            Rect play = layout.PlayArea;
+            float band = Mathf.Clamp(layout.StatusArea.yMax - play.yMin, 0, play.height * 0.5f);
+            return new Rect(play.x, play.y + band, play.width, play.height - band);
+        }
+
         /// <summary>
         /// Frames the player and the ball inside the HUD's play area: centred between them, zoomed
         /// out just enough to keep both in view with a margin. The play area's shorter side always
@@ -663,21 +675,18 @@ namespace Eleven.Host
             Rect play = layout.PlayArea;
             float dt = Frozen ? 0 : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
 
-            // The status line sits over the top of the play area (#53). On the vertical pitch that
-            // is where the play runs up-field, so the action is framed in the part below it: a
-            // message never covers the ball, and the pitch under it is more to see ahead (#72).
-            float band = Mathf.Clamp(layout.StatusArea.yMax - play.yMin, 0, play.height * 0.5f);
-            var framed = new Rect(play.x, play.y + band, play.width, play.height - band);
+            Rect framed = FramingArea(layout);
+            float band = framed.yMin - play.yMin;
 
             // Pixels per metre: the closest zoom allowed, never past the widest view (#31).
-            float closest = Mathf.Min(play.width, play.height) * 0.5f / (_clubs ? ClubView : MinHalfExtent);
+            float closest = Mathf.Min(play.width, play.height) * 0.5f / (_followPlayer ? ClubView : _clubs ? 13f : MinHalfExtent);
             closest = Mathf.Min(closest, play.height * 0.5f / _minAhead);
             float widest = Mathf.Min(closest, Mathf.Min(play.width, play.height) * 0.5f / _maxHalfExtent);
 
             // Fitted and eased (#139) in CameraEase, on axes aligned with the screen.
             Vec2 p = _orientation.ToScreen(new Vec2(player.x, player.y)), b = _orientation.ToScreen(new Vec2(ball.x, ball.y));
             (double cx, double cy, double zoom) = Ease.Fit(p.X, p.Y, b.X, b.Y, framed.width * 0.5f, framed.height * 0.5f,
-                closest, widest, dt);
+                closest, _followPlayer ? closest : widest, dt);
             Vector2 centre = World(new Vec2(cx, cy));
             float pixelsPerMetre = (float)zoom;
 

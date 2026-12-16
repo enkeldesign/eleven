@@ -20,6 +20,19 @@ namespace Eleven.Host.Tests
         }
 
         [Fact]
+        public void Fixed_view_keeps_the_selected_player_inside_even_across_a_long_switch()
+        {
+            var e = Settled();
+            foreach (double x in new[] { 0d, 45, -35, 0 })
+            {
+                var view = e.Fit(x, -x, -x, x, 180, 110, 10, 10, Frame);
+                Assert.Equal(10, view.Zoom);
+                Assert.InRange(view.X - x, -15, 15);
+                Assert.InRange(view.Y + x, -8, 8);
+            }
+        }
+
+        [Fact]
         public void At_zero_it_follows_at_once_as_before()
         {
             var e = new CameraEase();

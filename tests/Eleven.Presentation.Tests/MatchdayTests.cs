@@ -6,6 +6,19 @@ namespace Eleven.Presentation.Tests
     public class MatchdayTests
     {
         [Fact]
+        public void Ball_direction_has_a_shaft_and_tip_distinct_from_team_triangles()
+        {
+            var arrow = MatchArt.BallPointer();
+            int size = MatchArt.Size;
+            Assert.Equal(size * size, arrow.Length);
+            Assert.Contains(Domain.Ball, arrow);
+            Assert.True(arrow[11 * size + 22].A > 0);
+            Assert.True(arrow[11 * size + 2].A > 0);
+            Assert.Equal(0, arrow[4 * size + 2].A);
+            Assert.True(arrow[4 * size + 12].A > 0);
+        }
+
+        [Fact]
         public void Every_pair_has_separate_shirts_and_a_non_colour_cue()
         {
             foreach (var a in Kit.All)
