@@ -9,7 +9,7 @@ namespace Eleven.Host
     internal sealed partial class PitchView
     {
         private GameObject _ground;
-        private Sprite _football;
+        private Sprite _football, _ballPointer;
         private bool _clubs;
         private readonly TeamSheet[] _sheets = { new TeamSheet(), new TeamSheet(), new TeamSheet(), new TeamSheet() };
 
@@ -99,6 +99,7 @@ namespace Eleven.Host
 
         private void Ground()
         {
+            _ballPointer = Tile("Ball direction", MatchArt.Size, MatchArt.Size, MatchArt.BallPointer());
             _football = Tile("Match ball", 12, 12, MatchArt.Football());
             _ground = new GameObject("Matchday");
             Transform root = _ground.transform;

@@ -18,8 +18,8 @@ an own goal. No rating is disclosed for a rival.
 
 - Try `?home=1&clubView=10` or `?home=1&clubView=16`. Start at 11 metres
   half-extent on the short axis when playing. Pan at fixed scale and keep
-  the selected player in frame. A match ball on the edge marks a ball
-  outside the view. Watched games retain the wider adaptive camera.
+  the selected player in frame. A yellow arrow points to the ball
+  when it leaves the clear playing area. Watched games retain the wider adaptive camera.
 - Held steering continues through player changes. Release to stop steering.
   The departing player's action and aftertouch end on the switch. Close
   down the ball for an automatic standing tackle. FLICK SLIDE marks the

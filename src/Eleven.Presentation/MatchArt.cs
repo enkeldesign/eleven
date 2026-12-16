@@ -89,6 +89,20 @@ namespace Eleven.Presentation
             return p.Data;
         }
 
+        // A long shaft distinguishes the ball direction from either team's triangle.
+        public static Rgba[] BallPointer()
+        {
+            var p = new Pixels(Size, Size);
+            p.Box(1, 9, 12, 6, Domain.Ball);
+            for (int x = 11; x <= 22; x++)
+            {
+                int half = 23 - x;
+                p.Box(x, 12 - half, 1, 2 * half, Domain.Ball);
+            }
+            p.Outline(Ink);
+            return p.Data;
+        }
+
         private static readonly int[] East = { 1, 1, 0, -1, -1, -1, 0, 1 };
         private static readonly int[] South = { 0, -1, -1, -1, 0, 1, 1, 1 };
         private static readonly Rgba Ink = ActionSprites.Outline;
