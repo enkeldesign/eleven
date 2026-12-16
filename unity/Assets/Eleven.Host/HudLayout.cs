@@ -10,6 +10,7 @@ namespace Eleven.Host
     /// </summary>
     internal sealed class HudNeeds
     {
+        public bool ClubMatch;
         public Vector2 Build;
         public Vector2 Reset;
         public Vector2 Run;
@@ -57,6 +58,7 @@ namespace Eleven.Host
 
         /// <summary>The build line's panel: its top left, the row's width, and the height it needs.</summary>
         public readonly Rect BuildLabel;
+        public readonly Rect Footballer;
         public readonly Rect ResetButton;
         public readonly Rect RunButton;
 
@@ -141,6 +143,7 @@ namespace Eleven.Host
 
         private HudLayout(int width, int height, Rect safe, int resultLines, HudNeeds needs)
         {
+            this = default;
             ScreenWidth = width;
             ScreenHeight = height;
             Safe = safe;
@@ -148,6 +151,70 @@ namespace Eleven.Host
             Padding = Unit * 0.3f;
             FontSize = Mathf.Max(12, Mathf.RoundToInt(Unit * 0.36f));
             float row = safe.width - 2 * Padding;
+
+            if (needs.ClubMatch)
+            {
+                // In a club match the score owns the top edge. Thumb actions share a single
+                // row with the footballer in portrait, and stay in the wings in landscape.
+                float pt = needs.Target / Eleven.Presentation.Interaction.MinTarget;
+                float gap = Mathf.Min(10 * pt, Padding);
+                float left = safe.xMin + gap, right = safe.xMax - gap, top = safe.yMin + gap;
+                float usable = right - left;
+                float target = Mathf.Max(needs.Target, Mathf.Max(needs.Reset.y, needs.Run.y));
+                float button = Mathf.Min((usable - gap) / 2, Mathf.Max(78 * pt, Mathf.Max(needs.Reset.x, needs.Run.x)));
+                float score = Mathf.Max(0, usable - 2 * (button + gap));
+                bool stacked = score < 142 * pt * UiRoot.TextScale;
+                float scoreHeight = Mathf.Max(54 * pt, needs.Result.y);
+                ResultLines = resultLines;
+                Result = new Rect(left, top, stacked ? usable : score, scoreHeight);
+                float buttonTop = stacked ? Result.yMax + gap : top;
+                RunButton = new Rect(right - button, buttonTop, button, target);
+                ResetButton = new Rect(RunButton.x - gap - button, buttonTop, button, target);
+                float start = Mathf.Max(Result.yMax, RunButton.yMax) + gap;
+                float sw = Mathf.Min((usable - gap) / 2, Mathf.Max(78 * pt, needs.Switch.x));
+                float su = Mathf.Min((usable - gap) / 2, Mathf.Max(66 * pt, needs.Subs.x));
+                float commands = Mathf.Max(needs.Target, Mathf.Max(needs.Switch.y, needs.Subs.y));
+                float plate = Mathf.Max(54 * pt, 42 * pt * UiRoot.TextScale + 12 * pt);
+                float wing = Mathf.Max(160 * pt, sw + su + 2 * gap);
+                // On short screens with larger labels put one secondary command in
+                // each wing. Move detail to the scrollable dashboard before sacrificing play.
+                bool split = usable < 2 * wing + 174 * pt;
+                bool wide = safe.width > safe.height * 1.14f;
+                if (wide && split) wing = Mathf.Min(Mathf.Max(102 * pt, Mathf.Max(sw, su)), usable * 0.32f);
+                float controlHeight = Mathf.Max(88 * pt, Mathf.Min(3.55f * Unit, safe.height * 0.32f));
+                if (wide) controlHeight = Mathf.Min(controlHeight, Mathf.Max(70 * pt, safe.yMax - start - commands - gap * 2));
+                float line = safe.yMax - controlHeight - gap;
+                float info = wide ? wing : usable - sw - su - 2 * gap;
+                bool separate = !wide && info < 146 * pt * UiRoot.TextScale;
+                float y = line - commands;
+                if (needs.ShowSwitch) SwitchButton = new Rect(right - sw, y, sw, commands);
+                if (needs.ShowSubs) SubsButton = new Rect(wide && split ? left : right - sw - gap - su, y, su, commands);
+                Footballer = new Rect(left, separate ? y - gap - plate : line - plate, separate ? usable : info, plate);
+                bool compact = wide ? split || wing < 146 * pt * UiRoot.TextScale || Footballer.y < start
+                    : Footballer.y - start < 112 * pt;
+                if (compact) Footballer = Rect.zero;
+                if (wide)
+                {
+                    PlayArea = new Rect(left + wing + gap, start, usable - 2 * (wing + gap), Mathf.Max(1, safe.yMax - start));
+                    StickZone = new Rect(safe.xMin, start, PlayArea.xMin - safe.xMin, PlayArea.height);
+                    ActionZone = new Rect(PlayArea.xMax, start, safe.xMax - PlayArea.xMax, PlayArea.height);
+                }
+                else
+                {
+                    PlayArea = new Rect(safe.xMin, start, safe.width, Mathf.Max(1, (compact ? y : Mathf.Min(Footballer.y, y)) - gap - start));
+                    StickZone = new Rect(safe.xMin, line, safe.width / 2, safe.yMax - line);
+                    ActionZone = new Rect(safe.center.x, line, safe.width / 2, safe.yMax - line);
+                }
+                float restY = safe.yMax - controlHeight / 2;
+                float reach = Mathf.Min(StickZone.width / 2, 2 * Unit);
+                StickRest = new Vector2(safe.xMin + reach, restY);
+                KickCentre = new Vector2(safe.xMax - reach, restY);
+                StickRadius = Mathf.Min(1.34f * Unit, 0.4f * controlHeight);
+                KickRadius = StickRadius;
+                float toast = Mathf.Min(needs.Status.x, PlayArea.width - 2 * gap);
+                StatusArea = new Rect(PlayArea.center.x - toast / 2, start + gap / 2, toast, needs.Status.y);
+                return;
+            }
 
             BuildLabel = new Rect(safe.xMin + Padding, safe.yMin + Padding, row, Mathf.Max(0.7f * Unit, needs.Build.y));
 
@@ -359,7 +426,7 @@ namespace Eleven.Host
 
         /// <summary>Whether every element sits where it does in <paramref name="other"/>.</summary>
         public bool SamePlaces(in HudLayout other) =>
-            BuildLabel == other.BuildLabel && ResetButton == other.ResetButton && RunButton == other.RunButton && BenchButton == other.BenchButton
+            Footballer == other.Footballer && BuildLabel == other.BuildLabel && ResetButton == other.ResetButton && RunButton == other.RunButton && BenchButton == other.BenchButton
             && Result == other.Result && FeltWrongButton == other.FeltWrongButton && SaveCaptureButton == other.SaveCaptureButton && CopyCaptureButton == other.CopyCaptureButton && SwitchButton == other.SwitchButton && SubsButton == other.SubsButton
             && StatusArea == other.StatusArea && PlayArea == other.PlayArea && StickZone == other.StickZone && ActionZone == other.ActionZone;
 

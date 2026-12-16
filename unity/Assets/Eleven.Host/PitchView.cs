@@ -22,7 +22,7 @@ namespace Eleven.Host
     /// The grass is mown (#58): two shades in a pattern fixed to the pitch, so movement reads under
     /// the following camera wherever it is, not only when a line is in view.
     /// </summary>
-    internal sealed class PitchView
+    internal sealed partial class PitchView
     {
         /// <summary>How the grass is mown (#58).</summary>
         public enum Mowing
@@ -129,6 +129,8 @@ namespace Eleven.Host
         /// <summary>For the trace: how many cues the last frame drew.</summary>
         public int CuesShown => _cuesShown;
 
+        // Half the short axis in metres for a club match, measured separately from practice.
+        public float ClubView { get; set; } = 13f;
         private float _ballDiameter;
         private Vector3 _ballShown;
         private PitchOrientation _orientation = PitchOrientation.Practice;
@@ -380,7 +382,7 @@ namespace Eleven.Host
             float height = Mathf.Max(0, ball.z - (float)_config.BallRadius);
             Vector2 up = World(new Vec2(0, 1));
             _ball.localPosition = new Vector3(ball.x + up.x * height * HeightLift, ball.y + up.y * height * HeightLift, 0);
-            _ball.localScale = Vector3.one * (_ballDiameter * (1 + height * HeightGrowth));
+            _ball.localScale = Vector3.one * (_ballDiameter * (_clubs ? 1.26f : 1f) * (1 + height * HeightGrowth));
 
             _ballShown = _ball.localPosition;
             Frame(player, new Vector2(_ballShown.x, _ballShown.y), layout);
@@ -423,7 +425,8 @@ namespace Eleven.Host
             SpriteRenderer r = _cues[shown++];
             Eleven.Presentation.EdgeCue c = cue.Value;
             _placed.Add(System.FormattableString.Invariant($"{c.X:F0},{c.Y:F0},{c.Size:F0}"));
-            r.color = colour;
+            r.sprite = _clubs ? Team(colour).Pointer : _cueSprite;
+            r.color = _clubs ? Color.white : colour;
             r.gameObject.SetActive(true);
             Vector3 world = _camera.ScreenToWorldPoint(new Vector3((float)c.X, layout.ScreenHeight - (float)c.Y, 10));
             r.transform.position = new Vector3(world.x, world.y, 0);
@@ -435,12 +438,14 @@ namespace Eleven.Host
         /// <summary>One footballer's drawn action this frame (#101): his pose and the way it faces, in world radians.</summary>
         public readonly struct Drawn
         {
-            public Drawn(Pose pose, double facing)
+            public Drawn(Pose pose, double facing, int look = 0)
             {
                 Pose = pose;
                 Facing = facing;
+                Look = look;
             }
 
+            public int Look { get; }
             public Pose Pose { get; }
             public double Facing { get; }
         }
@@ -465,8 +470,18 @@ namespace Eleven.Host
             if (!Sprites)
             {
                 r.sprite = _discSprite;
+                r.color = kit;
                 footballer.localScale = Vector3.one * PlayerDiameter;
                 footballer.localRotation = Quaternion.identity;
+                return;
+            }
+
+            if (_clubs)
+            {
+                r.sprite = Team(kit).Frame(drawn, _orientation.Up);
+                r.color = Color.white;
+                footballer.localScale = Vector3.one * 3.2f;
+                footballer.localRotation = _camera.transform.rotation;
                 return;
             }
 
@@ -655,7 +670,7 @@ namespace Eleven.Host
             var framed = new Rect(play.x, play.y + band, play.width, play.height - band);
 
             // Pixels per metre: the closest zoom allowed, never past the widest view (#31).
-            float closest = Mathf.Min(play.width, play.height) * 0.5f / MinHalfExtent;
+            float closest = Mathf.Min(play.width, play.height) * 0.5f / (_clubs ? ClubView : MinHalfExtent);
             closest = Mathf.Min(closest, play.height * 0.5f / _minAhead);
             float widest = Mathf.Min(closest, Mathf.Min(play.width, play.height) * 0.5f / _maxHalfExtent);
 

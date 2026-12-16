@@ -209,7 +209,8 @@ namespace Eleven.Presentation.Tests
             }
 
             Assert.DoesNotContain(Theme.Roles, r => r.ToString().IndexOf("football", StringComparison.OrdinalIgnoreCase) >= 0);
-            Assert.Equal(new[] { "Pitch", "PitchMown", "PitchLine", "Ball", "BallShadow", "Player", "Keeper", "Opponent", "OpponentKeeper" }, Domain.All.Select(d => d.Name));
+            Assert.Equal(new[] { "Pitch", "PitchMown", "PitchLine", "Ball", "BallShadow", "Player", "Keeper", "Opponent", "OpponentKeeper",
+                "StadiumDusk", "StadiumGlow", "StadiumSunset", "CoverTurfDark", "CoverTurfLight", "SkinCopper", "SkinSun" }, Domain.All.Select(d => d.Name));
             Assert.Equal("#2E6B3A", Domain.Pitch.ToHex());
         }
 

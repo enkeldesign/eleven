@@ -30,6 +30,9 @@ namespace Eleven.Host
         public static readonly Color ChallengeReach = new Color(Ball.r, Ball.g, Ball.b, 0.3f);
         // The match controls (#28's): the ACTION label and the discs. The UI around the match takes
         // its colours from the visual system's roles (#48, #53).
+        public static readonly Color Pad = Theme.Dark[Role.SurfacePage].WithAlpha(0.7).ToColor();
+        public static readonly Color KickPad = Theme.Dark[Role.ActionPrimary].ToColor();
+        public static readonly Color Charging = Theme.Dark[Role.Selection].ToColor();
         public static readonly Color HudText = Color.white;
         public static readonly Color ControlIdle = new Color(1f, 1f, 1f, 0.35f);
         public static readonly Color ControlActive = new Color(1f, 1f, 1f, 0.7f);
