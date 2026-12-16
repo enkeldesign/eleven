@@ -84,8 +84,18 @@ namespace Eleven.Simulation.AI
             var theirGoal = new Vec2(config.GoalLineX, 0);
             var ownGoal = new Vec2(-config.GoalLineX, 0);
 
+            bool shaped = seen.SideSize >= 3 && seen.Slot > 0;
+            bool angles = shaped && seen.Policy == OffBall.Angles;
             if (seen.Holder != SeenHolder.None)
             {
+                if (angles)
+                {
+                    // Fan out from each formation slot, without dragging the entire team to the goal.
+                    bool distribute = seen.Holder == SeenHolder.OwnKeeper;
+                    Vec2 anchor = new Vec2(distribute ? -24 : 12, ball.Y);
+                    return new CpuPlan(CpuMode.Recover, Ease(ShapePlace(seen, config, anchor, distribute) - me));
+                }
+
                 // Each to his own side of the waiting spot (#92): the one a teammate is nearer to
                 // goes to the teammate, and he takes the mirrored one.
                 Vec2 wait = seen.Holder == SeenHolder.OpponentKeeper ? DropOff : ShowFor;
@@ -222,9 +232,18 @@ namespace Eleven.Simulation.AI
             // A side of three or more holds a shape (#96): the first of it to the ball goes for it;
             // when the opponents have it, the second covers, goal-side; everyone else takes his
             // place from the back, shifted with the ball, further up when his side has it.
-            bool shaped = seen.SideSize >= 3 && seen.Slot > 0;
             if (shaped)
             {
+                bool ours = mates <= HasBall && mates <= theirs;
+                // A dribbler's next touch is not a through ball. Only break shape on a low,
+                // controlled touch. Fast deliveries and loose balls keep the flight race.
+                if (angles && ours && !mineNotMates && seen.BallPosition.Z < 1 &&
+                    seen.BallVelocity.Horizontal.LengthSquared <= seen.MaxSpeed * seen.MaxSpeed)
+                {
+                    Vec2 home = ShapePlace(seen, config, ball, true);
+                    return new CpuPlan(CpuMode.Support, Ease(Offer(seen, config, ball, mate, home) - me));
+                }
+
                 Meet(seen, config, me, OwnSpeed(seen, config), out double myFirst);
                 int sooner = 0;
                 foreach (SeenPlayer other in seen.Others)
@@ -233,8 +252,6 @@ namespace Eleven.Simulation.AI
                     Meet(seen, config, other.Position, Tired(seen.MaxSpeed, other.Fatigue, config), out double theirFirst);
                     if (theirFirst + 0.05 < myFirst || (theirFirst <= myFirst + 0.05 && other.Position.Y > me.Y)) sooner++;
                 }
-
-                bool ours = mates <= HasBall && mates <= theirs;
 
                 // His side's press line (#126): with the opponents on the ball beyond it, the first
                 // and second to it hold their places in the shape instead of going at it.
@@ -247,6 +264,7 @@ namespace Eleven.Simulation.AI
                 if (sooner == 1 && !ours)
                 {
                     Vec2 cover = ball + Unit(ownGoal - ball) * CoverGoalSide;
+                    if (angles && theirsNow) cover = Screen(seen, ball, opponent, cover);
                     return new CpuPlan(CpuMode.Defend, Ease(cover - me));
                 }
 
@@ -323,6 +341,88 @@ namespace Eleven.Simulation.AI
             // At full speed until he is there: the spot moves with the ball.
             Vec2 toSpot = spot - me;
             return new CpuPlan(CpuMode.Defend, Length(toSpot) > Stand * 2 ? Unit(toSpot) : Vec2.Zero);
+        }
+
+        // One short outlet, the rest keep their width and depth. Distances are in the
+        // footballer's own observation. A distant back need not abandon his line to offer.
+        private static Vec2 Offer(OutfieldObservation seen, SimConfig config, Vec2 ball, Vec2 carrier, Vec2 home)
+        {
+            Vec2 me = seen.Position;
+            double distance = (me - ball).LengthSquared;
+            bool closest = distance < 20 * 20;
+            foreach (SeenPlayer p in seen.Others)
+            {
+                if (!p.Teammate || p.Keeper || p.Position.Equals(carrier)) continue;
+                double d = (p.Position - ball).LengthSquared;
+                if (d < distance || (d == distance && p.Position.Y > me.Y)) closest = false;
+            }
+
+            // Even the other runners leave a pocket for the carrier if he enters their slot.
+            if (!closest && (home - ball).LengthSquared >= 7 * 7) return home;
+            double side = System.Math.Abs(me.Y - ball.Y) > 1 ? me.Y - ball.Y : home.Y - ball.Y;
+            if (side == 0) side = seen.Slot % 2 == 0 ? 1 : -1;
+            double width = System.Math.Min(SupportWide, config.TouchlineY - 3);
+            double across = side > 0 ? width : -width;
+            if (System.Math.Abs(ball.Y + across) > config.TouchlineY - 3) across = -across;
+            double ahead = me.X < ball.X - 6 ? -SupportBreak : SupportAhead;
+            double end = config.GoalLineX - 3;
+            double limit = end;
+            if (seen.SideSize >= config.OffsideFrom)
+            {
+                // Leave a stride on the safe side of the line he can see. Only the referee
+                // knows the real line. Beyond the defence, offer a square ball or cutback.
+                double last = double.NegativeInfinity, secondLast = double.NegativeInfinity;
+                foreach (SeenPlayer p in seen.Others)
+                {
+                    if (p.Teammate) continue;
+                    double x = p.Position.X;
+                    if (x > last) { secondLast = last; last = x; }
+                    else if (x > secondLast) secondLast = x;
+                }
+                if (secondLast > double.NegativeInfinity)
+                    limit = System.Math.Min(end, System.Math.Max(0, System.Math.Max(secondLast, ball.X) - 1));
+            }
+            Vec2 Point(double dx, double dy) => new Vec2(System.Math.Max(-end, System.Math.Min(limit, ball.X + dx)), ball.Y + dy);
+            Vec2 first = Point(ahead, across);
+            if (!closest) return first;
+
+            // When screened, change the passing angle on the same flank. Prefer a cutback
+            // over crossing the dribbler's path. Penalise occupied landing spots.
+            Vec2 second = Point(-ahead, across * .75);
+            return Space(seen, ball, second) > Space(seen, ball, first) + 1 ? second : first;
+        }
+
+        private static double Space(OutfieldObservation seen, Vec2 ball, Vec2 target)
+        {
+            Vec2 lane = target - ball;
+            double clearance = Open * Open;
+            foreach (SeenPlayer p in seen.Others)
+            {
+                clearance = System.Math.Min(clearance, (target - p.Position).LengthSquared);
+                if (p.Teammate || lane.LengthSquared == 0) continue;
+                Vec2 to = p.Position - ball;
+                double t = (to.X * lane.X + to.Y * lane.Y) / lane.LengthSquared;
+                if (t > 0 && t < 1) clearance = System.Math.Min(clearance, (to - lane * t).LengthSquared);
+            }
+            return clearance;
+        }
+
+        // Stay between ball and goal. Shade toward the closest forward passing lane
+        // by at most half the cover depth, leaving the first defender to press.
+        private static Vec2 Screen(OutfieldObservation seen, Vec2 ball, Vec2 carrier, Vec2 cover)
+        {
+            double nearest = 18 * 18;
+            double offset = 0;
+            foreach (SeenPlayer p in seen.Others)
+            {
+                if (p.Teammate || p.Keeper || p.Position.Equals(carrier)) continue;
+                Vec2 lane = p.Position - ball;
+                if (lane.X >= -2 || lane.LengthSquared >= nearest) continue;
+                nearest = lane.LengthSquared;
+                double y = ball.Y + lane.Y * System.Math.Min(1, (cover.X - ball.X) / lane.X);
+                offset = System.Math.Max(-CoverGoalSide / 2, System.Math.Min(CoverGoalSide / 2, y - cover.Y));
+            }
+            return new Vec2(cover.X, cover.Y + offset);
         }
 
         // Whether the opponent nearest the ball is in front of it, toward the goal, within Evade.

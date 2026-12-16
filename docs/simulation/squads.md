@@ -169,3 +169,47 @@ Measured locally, three seeds each:
 - **The spikes are not yet explained.** The likeliest cause is the CPU footballers' decisions landing on the same steps. If the browser's frames need it, measuring that comes first, then spreading the decision ticks.
 
 In the browser, `?mode=match11` starts an eleven-a-side match from the address. In trace, the host reports the step's mean and longest every five seconds of match clock, timed over the same work as the CLI's. The smoke's `match11-phone` pass checks the mean against the same 4.2 ms.
+
+## Club support and cover (#227)
+
+On a fresh visit Quick match starts eleven a side. A saved size still wins.
+Both teams in Quick match and Career use the Angles controller profile.
+Use `?home=1&support=shape` for the previous profile with the same clubs.
+Practice and the historical CPU and quick-sim calibration trials keep Shape.
+The choice affects new controller plans only. A replay already contains those
+commands. No input, timing, physical rule or stored career data changes.
+
+- On a low touch within 1.6 m of a teammate, moving no faster than the
+  observer's top speed, leave room for the dribbler. On a loose ball or fast
+  pass race to the predicted meeting point as before.
+- The closest supporting player within 20 m offers a diagonal 10 m across,
+  6 m upfield or 4 m behind if trailing by more than 6 m. Check a second
+  angle on the same flank if the target or lane is occupied. In eleven a
+  side, allow a metre for an observed offside line. Perception error and
+  delayed reactions still matter. Other runners keep their tactical slots
+  unless a slot crowds the carrier.
+- Against a carrier the second defender shades up to 3 m from the goal-side
+  cover point toward the nearest visible forward pass within 18 m. Respect
+  the plan's press line. At a keeper hold use separate formation places.
+- Starting points come from #92, #96, FIFA Training Centre on
+  [support](https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/sessions/support-and-off-the-ball-movements.php)
+  and [cover](https://www.fifatrainingcentre.com/en/practice/elite-sessions/out-of-possession/defending-as-a-unit.php).
+  The numbers are tuning hypotheses.
+
+### Reproduce
+
+Run `eleven-sim lanes 10 8 shape cpu` and `eleven-sim lanes 10 8 angles cpu`.
+Replace `cpu` with `seat` for the scripted stick from #95, or append `9` to
+start at the ninth seed. Use 5 for the smaller side. The reference squads
+use equal abilities. The seat runs at the ball and shoots, so it tests
+pressing and switching but does not model a human choosing passes.
+
+Sample both sides five times per second of live play at 60 Hz. Approximate
+the carrier by the nearest active outfielder within 1.6 m of a low ball
+outside keeper holds. Count a crowded sample if another outfielder of that
+team is within 4 m of him. A clear option is a teammate 5–18 m from the
+ball with no opponent within 3 m of the target or 1.5 m of the intervening
+segment. This measures geometry only. It cannot say whether the passer
+saw the option, whether it was onside or whether the ball would beat a
+moving defender. Completed passes and successful challenges are separate
+event counts. The reference quick-sim has not been refitted to this profile.

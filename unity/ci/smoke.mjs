@@ -870,17 +870,22 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
 
       const fromQuick = logs.length;
       await tap(point(home, 2));
-      const quickPattern = /ELEVEN home shown page=quick clubs=(\d+) mine=(\d+) theirs=(\d+) size=(\d+) half=(\d+) theirsNext=(\d+),(\d+) size1=(\d+),(\d+) kickoff=(\d+),(\d+)/;
+      const quickPattern = /ELEVEN home shown page=quick clubs=(\d+) mine=(\d+) theirs=(\d+) size=(\d+) half=(\d+) theirsNext=(\d+),(\d+) size1=(\d+),(\d+) kickoff=(\d+),(\d+) size0=(\d+),(\d+)/;
       const quickPage = (await waitForLog(quickPattern, 10_000, fromQuick))?.match ?? null;
       check('Quick match lists the world\'s 36 clubs', !!quickPage && Number(quickPage[1]) === 36, quickPage ? quickPage[0].trim().replace('ELEVEN ', '') : 'no Quick match line');
       if (!quickPage) throw new Error('no Quick match');
       await page.screenshot({ path: `${outDir}/${name}-quick.png` }).catch(() => {});
 
+      check('Quick match defaults to eleven a side', quickPage[4] === '1', quickPage[0]);
       const fromPick = logs.length;
       await tap(point(quickPage, 6));
       const picked = (await waitForLog(/ELEVEN home pick theirs=(\d+) club=(\d+)/, 5_000, fromPick))?.match ?? null;
+      await tap(point(quickPage, 12));
+      const small = await waitForLog(/ELEVEN home pick size=0/, 5_000, fromPick);
+      check('small sides are still selectable', !!small, small?.match?.[0] ?? 'no size pick');
+      const fromSmall = logs.length;
       await tap(point(quickPage, 8));
-      const sized = (await waitForLog(/ELEVEN home pick size=(\d+)/, 5_000, fromPick))?.match ?? null;
+      const sized = (await waitForLog(/ELEVEN home pick size=(\d+)/, 5_000, fromSmall))?.match ?? null;
       check('the opponent and the size are chosen', !!picked && picked[2] !== quickPage[3] && picked[2] !== quickPage[2] && !!sized && sized[1] === '1',
         `${picked ? picked[0].trim().replace('ELEVEN ', '') : 'no opponent pick'}; ${sized ? sized[0].trim().replace('ELEVEN ', '') : 'no size pick'}`);
 
@@ -898,6 +903,7 @@ async function runPassOnce(browser, url, name, contextOptions, useTouch) {
         !!identity && Number(identity[4]) <= 100, identity?.[0] ?? 'no named player');
       check('the bench and capture actions reserve no pitch space',
         positions.includes('bench=0,0,0,0') && positions.includes('feltWrong=0,0,0,0'), positions);
+      check('club matches use passing angles', logs.slice(fromKick).some(l => l.includes('ELEVEN match support=Angles')), 'off-ball policy');
       check('the quick match plays', !!running, running ? running[0].trim().replace('ELEVEN ', '') : 'no budget line by the clock\'s fifth second');
       const panel = lastLog(/ELEVEN hud result fits=(\w+) .*/);
       check('the score panel, with the clubs\' names, fits', !!panel && panel[1] === 'yes', panel ? panel[0].trim().replace('ELEVEN hud ', '') : 'no result panel report');

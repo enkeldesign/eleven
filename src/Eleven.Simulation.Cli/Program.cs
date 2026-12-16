@@ -150,6 +150,27 @@ internal static class Program
                 return 0;
             }
 
+            case "lanes" when args.Length >= 4:
+            {
+                // lanes <outfielders> <seeds> shape|angles [cpu|seat] [first]
+                int first = 1;
+                if (!int.TryParse(args[1], out int size) || size < 3 || size > 10 ||
+                    !int.TryParse(args[2], out int count) || count < 1 || (args[3] != "angles" && args[3] != "shape") ||
+                    (args.Length > 4 && args[4] != "cpu" && args[4] != "seat") ||
+                    (args.Length > 5 && (!int.TryParse(args[5], out first) || first < 1))) return 1;
+                OffBall policy = args[3] == "angles" ? OffBall.Angles : OffBall.Shape;
+                var config = SpikeScenario.Config();
+                Console.WriteLine("seed,samples,crowded,clear,passes,completed,tackles,goals,hash,seat_attempts,seat_won");
+                for (int i = 0; i < count; i++)
+                {
+                    var r = SquadTrials.One(config, size, 0x92000000UL + (ulong)first + (ulong)i, args.Length > 4 && args[4] == "seat",
+                        policy: policy, sampleSpace: true);
+                    if (!r.Finished) return 1;
+                    Console.WriteLine($"{r.Seed:x},{r.CarrierSamples},{r.Crowded},{r.ClearOutlet},{r.Passes},{r.PassesCompleted},{r.TacklesWon},{r.HomeGoals + r.AwayGoals},{r.FinalHash:x16},{r.SeatAttempts},{r.SeatChallengesWon}");
+                }
+                return 0;
+            }
+
             case "squads" when args.Length >= 2:
             {
                 // N-a-side CPU-against-CPU matches (#92): eleven-sim squads <dir> [perSide] [count] [seat] [auto|ball|manual].
@@ -762,7 +783,7 @@ internal static class Program
             case "capture" when args.Length >= 2:
                 return Capture(args[1], args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 20);
             default:
-                Console.Error.WriteLine("usage: eleven-sim hashlog <dir> | bench [runs] | trace | curves <dir> [name=value ...] | movement <dir> [name=value ...] | kicks <dir> [name=value ...] | passes <dir> [name=value ...] | goal <dir> [name=value ...] | keeper <dir> [name=value ...] | dribble <dir> [name=value ...] | turns <dir> [name=value ...] | push <dir> [name=value ...] | replay <capture> | capture <file> [seconds] | candidate [name=value ...] | preset <file> [dir] | sides | cpu <dir> | challenge <dir> | restarts <dir> | matches <dir> [count] | squads <dir> [perSide] [count] [seat] | air <dir> | league <dir> | fairness <dir> [seeds] | budget <dir> [seeds] | gate11 <dir> | formations <dir> [seeds] | plans <dir> | managers <dir>");
+                Console.Error.WriteLine("usage: eleven-sim hashlog <dir> | bench [runs] | trace | curves <dir> [name=value ...] | movement <dir> [name=value ...] | kicks <dir> [name=value ...] | passes <dir> [name=value ...] | goal <dir> [name=value ...] | keeper <dir> [name=value ...] | dribble <dir> [name=value ...] | turns <dir> [name=value ...] | push <dir> [name=value ...] | replay <capture> | capture <file> [seconds] | candidate [name=value ...] | preset <file> [dir] | sides | cpu <dir> | challenge <dir> | restarts <dir> | matches <dir> [count] | lanes <perSide> <count> shape|angles [cpu|seat] [first] | squads <dir> [perSide] [count] [seat] | air <dir> | league <dir> | fairness <dir> [seeds] | budget <dir> [seeds] | gate11 <dir> | formations <dir> [seeds] | plans <dir> | managers <dir>");
                 return 2;
         }
     }
