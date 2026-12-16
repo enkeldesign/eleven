@@ -50,6 +50,21 @@ namespace Eleven.Simulation.Tests
         }
 
         [Fact]
+        public void Slide_prompt_matches_opposition_control_reach_and_readiness()
+        {
+            SimState s = World(new Vec2(.6, 0), new Vec2(3, 1.2));
+            Assert.True(new Simulator(C, s).CanSlide(B));
+            Assert.False(new Simulator(C, s).CanSlide(A));
+            s.Players[1].KickCooldown = 1;
+            Assert.False(new Simulator(C, s).CanSlide(B));
+            s.Players[1].KickCooldown = 0;
+            s.Players[1].Position = new Vec2(5, 0);
+            Assert.False(new Simulator(C, s).CanSlide(B));
+            s.Players[1].Position = new Vec2(1, 0);
+            Assert.False(new Simulator(C, s).CanSlide(B));
+        }
+
+        [Fact]
         public void A_kick_intent_without_the_ball_near_an_opponents_ball_slides_along_its_line_and_ends_on_the_ground()
         {
             (List<SimEvent> e, List<SimState> states) = Run(World(new Vec2(0.6, 0), new Vec2(3.0, 1.2)), new Vec2(-1, -0.45), Vec2.Zero);

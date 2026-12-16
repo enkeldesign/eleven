@@ -112,7 +112,7 @@ namespace Eleven.Host
             if (maxViewAt >= 0) float.TryParse(url.Substring(maxViewAt + 8).Split('&')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out maxView);
             _view = new PitchView(_config, transform, mowing, Mathf.Clamp(ahead, 0, 40), Mathf.Clamp(maxView, 7, 60));
             // ?zoomOut=0.3&zoomIn=1.5&zoomHold=0.1&pan=0.25: the camera's easing (#139); 0 follows at once.
-            _view.ClubView = (float)UrlNumber(url, "clubView=", 13, 7, 17.5f);
+            _view.ClubView = (float)UrlNumber(url, "clubView=", 11, 7, 17.5f);
             _view.Ease.OutSeconds = UrlNumber(url, "zoomOut=", _view.Ease.OutSeconds, 0, 5);
             _view.Ease.InSeconds = UrlNumber(url, "zoomIn=", _view.Ease.InSeconds, 0, 10);
             _view.Ease.Hold = UrlNumber(url, "zoomHold=", _view.Ease.Hold, 0, 0.5);
@@ -835,10 +835,12 @@ namespace Eleven.Host
             // ACTION (#28) or C's FIRE (#77): the whole right-hand area takes the gestures; the disc
             // marks where the thumb rests and says what the surface is doing.
             bool active = _input.ActionHeld || _input.Shaping;
+            SimState state = _simulator.PeekState();
+            bool slide = Named && !_input.ShapingOpen && _simulator.CanSlide(state.Players[Controlled(state)].Id);
             Disc(_layout.KickCentre, _layout.KickRadius, Named
-                ? (active ? HostPalette.Charging : HostPalette.KickPad)
+                ? (active || slide ? HostPalette.Charging : HostPalette.KickPad)
                 : (active ? HostPalette.ControlActive : HostPalette.ControlIdle));
-            string label = kicking ?? (recent ? _lastGesture : _input.Active == ControlCandidate.OneFire ? "FIRE" : "ACTION");
+            string label = slide ? "FLICK\nSLIDE" : kicking ?? (recent ? _lastGesture : _input.Active == ControlCandidate.OneFire ? "FIRE" : "ACTION");
             GUI.Label(Square(_layout.KickCentre, _layout.KickRadius), label, _buttonStyle);
         }
 

@@ -130,7 +130,8 @@ namespace Eleven.Host
         public int CuesShown => _cuesShown;
 
         // Half the short axis in metres for a club match, measured separately from practice.
-        public float ClubView { get; set; } = 13f;
+        public float ClubView { get; set; } = 11f;
+        private bool _followPlayer;
         private float _ballDiameter;
         private Vector3 _ballShown;
         private PitchOrientation _orientation = PitchOrientation.Practice;
@@ -404,17 +405,19 @@ namespace Eleven.Host
                 Cue(_keeper, HostPalette.Keeper, layout, ref shown);
             }
 
+            // A distant ball always gets its own, higher priority match-ball icon.
+            if (_followPlayer) Cue(_ball, Color.white, layout, ref shown, true);
             for (int i = shown; i < _cues.Count; i++) _cues[i].gameObject.SetActive(false);
             _cuesShown = shown;
         }
 
-        private void Cue(Transform footballer, Color colour, in HudLayout layout, ref int shown)
+        private void Cue(Transform footballer, Color colour, in HudLayout layout, ref int shown, bool ball = false)
         {
             if (!footballer.gameObject.activeSelf) return;
             Vector3 screen = _camera.WorldToScreenPoint(footballer.position);
             Rect play = layout.PlayArea;
             Eleven.Presentation.EdgeCue? cue = Eleven.Presentation.EdgeCues.Place(screen.x, layout.ScreenHeight - screen.y, play.x, play.y, play.width, play.height,
-                _pixelsPerMetre, PixelsPerPoint, CueReach);
+                _pixelsPerMetre, PixelsPerPoint, ball ? double.PositiveInfinity : CueReach);
             if (!cue.HasValue) return;
             if (shown == _cues.Count)
             {
@@ -425,14 +428,15 @@ namespace Eleven.Host
             SpriteRenderer r = _cues[shown++];
             Eleven.Presentation.EdgeCue c = cue.Value;
             _placed.Add(System.FormattableString.Invariant($"{c.X:F0},{c.Y:F0},{c.Size:F0}"));
-            r.sprite = _clubs ? Team(colour).Pointer : _cueSprite;
+            r.sortingOrder = ball ? 7 : 6;
+            r.sprite = ball ? _football : _clubs ? Team(colour).Pointer : _cueSprite;
             r.color = _clubs ? Color.white : colour;
             r.gameObject.SetActive(true);
             Vector3 world = _camera.ScreenToWorldPoint(new Vector3((float)c.X, layout.ScreenHeight - (float)c.Y, 10));
             r.transform.position = new Vector3(world.x, world.y, 0);
             r.transform.localScale = Vector3.one * ((float)c.Size / _pixelsPerMetre);
             // The cue's angle is on screen with y down; the sprite points right in the camera's frame.
-            r.transform.rotation = Quaternion.Euler(0, 0, _camera.transform.eulerAngles.z - (float)c.Angle * Mathf.Rad2Deg);
+            r.transform.rotation = Quaternion.Euler(0, 0, _camera.transform.eulerAngles.z - (ball ? 0 : (float)c.Angle * Mathf.Rad2Deg));
         }
 
         /// <summary>One footballer's drawn action this frame (#101): his pose and the way it faces, in world radians.</summary>
@@ -670,14 +674,14 @@ namespace Eleven.Host
             var framed = new Rect(play.x, play.y + band, play.width, play.height - band);
 
             // Pixels per metre: the closest zoom allowed, never past the widest view (#31).
-            float closest = Mathf.Min(play.width, play.height) * 0.5f / (_clubs ? ClubView : MinHalfExtent);
+            float closest = Mathf.Min(play.width, play.height) * 0.5f / (_followPlayer ? ClubView : _clubs ? 13f : MinHalfExtent);
             closest = Mathf.Min(closest, play.height * 0.5f / _minAhead);
             float widest = Mathf.Min(closest, Mathf.Min(play.width, play.height) * 0.5f / _maxHalfExtent);
 
             // Fitted and eased (#139) in CameraEase, on axes aligned with the screen.
             Vec2 p = _orientation.ToScreen(new Vec2(player.x, player.y)), b = _orientation.ToScreen(new Vec2(ball.x, ball.y));
             (double cx, double cy, double zoom) = Ease.Fit(p.X, p.Y, b.X, b.Y, framed.width * 0.5f, framed.height * 0.5f,
-                closest, widest, dt);
+                closest, _followPlayer ? closest : widest, dt);
             Vector2 centre = World(new Vec2(cx, cy));
             float pixelsPerMetre = (float)zoom;
 

@@ -467,6 +467,16 @@ namespace Eleven.Simulation
             return controller >= 0 && _state.Players[controller].TeamId != player.TeamId;
         }
 
+        private bool ReadyForKick(in PlayerState player) =>
+            player.WindUpTicks == 0 && player.KickCooldown == 0 && player.Challenge == ChallengePhase.Ready && MayKick(player);
+
+        /// <summary>Read-only projection of the current manual kick's slide conditions (#225).</summary>
+        public bool CanSlide(int playerId)
+        {
+            int i = IndexOfPlayer(playerId);
+            return Live && i >= 0 && ReadyForKick(_state.Players[i]) && SlideWanted(_state.Players[i]);
+        }
+
         /// <summary>m. The man a slide meets: his body, a fraction of the slide's reach (#98).</summary>
         private double SlideBodyReach => 0.5 * Config.SlideReach;
 
@@ -677,7 +687,7 @@ namespace Eleven.Simulation
             ref PlayerState player = ref _state.Players[index];
 
             // A footballer in a challenge (#84) starts no kick; one already winding up carries on.
-            bool ready = player.WindUpTicks == 0 && player.KickCooldown == 0 && player.Challenge == ChallengePhase.Ready && MayKick(player);
+            bool ready = ReadyForKick(player);
             if (command.HasValue && ready && command.Value.Kick.HasValue)
             {
                 // A manual kick, which also wins over a quick pass in the same command.

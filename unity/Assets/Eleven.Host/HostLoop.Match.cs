@@ -203,9 +203,9 @@ namespace Eleven.Host
         // The cue for a switch the human didn't ask for (#136), in words.
         private static string CueText(SwitchCause cause) => cause switch
         {
-            SwitchCause.Pass => "Switched: your pass's receiver.",
-            SwitchCause.MateHasBall => "Switched: your teammate on the ball.",
-            SwitchCause.Turnover => "Switched: first to the lost ball.",
+            SwitchCause.Pass => "Switched: pass receiver",
+            SwitchCause.MateHasBall => "Switched: on the ball",
+            SwitchCause.Turnover => "Switched: first to loose ball",
             _ => "",
         };
 
@@ -286,6 +286,7 @@ namespace Eleven.Host
             _quick = via == "quick" && _quickHome != null && _quickAway != null;
             _match = true;
             _matchPaused = false;
+            _lastGestureUntil = 0;
             _perSide = perSide >= 10 ? 10 : perSide >= 5 ? 5 : Math.Max(1, Math.Min(2, perSide));
             _config = MatchConfig();
             _view.Use(_config);
@@ -295,7 +296,7 @@ namespace Eleven.Host
             {
                 _practiceControls = _input.Active;
                 _input.Switch(ControlCandidate.ActionSurface);
-                _view.ClubMatch(true, HomeSheet.Shirt(_quickHome), HomeSheet.Visitors(_quickHome, _quickAway));
+                _view.ClubMatch(true, HomeSheet.Shirt(_quickHome), HomeSheet.Visitors(_quickHome, _quickAway), Watching);
                 _roster = _careerMatch
                     ? new MatchdayRoster(_career.World, _career.LineupFor(_careerFixture), _quickHome.Id)
                     : new MatchdayRoster(QuickMatch.World, CareerSquads.Lineup(QuickMatch.World, _quickHome.Id, _quickAway.Id, _perSide), _quickHome.Id);
@@ -735,6 +736,26 @@ namespace Eleven.Host
             {
                 switch (e.Kind)
                 {
+                    case SimEventKind.SlideStarted:
+                    case SimEventKind.ChallengeStarted:
+                    case SimEventKind.SlideWon:
+                    case SimEventKind.ChallengeWon:
+                    case SimEventKind.SlideFouled:
+                    case SimEventKind.SlideMissed:
+                    case SimEventKind.ChallengeMissed:
+                        if (Named && !Watching && e.Subject == s.Players[Controlled(s)].Id)
+                        {
+                            _lastGesture = e.Kind switch
+                            {
+                                SimEventKind.SlideStarted => "SLIDE",
+                                SimEventKind.ChallengeStarted => "TACKLE",
+                                SimEventKind.SlideWon or SimEventKind.ChallengeWon => "WON",
+                                SimEventKind.SlideFouled => "FOUL",
+                                _ => "MISSED",
+                            };
+                            _lastGestureUntil = Time.realtimeSinceStartupAsDouble + 0.8;
+                        }
+                        break;
                     case SimEventKind.Goal:
                         if (Named)
                         {
@@ -833,8 +854,9 @@ namespace Eleven.Host
                         break;
 
                     case SimEventKind.Switched:
-                        // A gesture under way was for the footballer he left (#93).
-                        _input.Clear();
+                        // Keep the controller's live stick through both auto and manual handovers.
+                        _input.ChangePlayer();
+                        _lastGestureUntil = 0;
                         _switches++;
                         Log(FormattableString.Invariant($"ELEVEN match switched to={e.Subject} from={e.Other} count={_switches} tick={s.Tick}"));
 

@@ -215,7 +215,7 @@ namespace Eleven.Host
                 Log($"ELEVEN home pick half={index}");
             });
             list.Add(_halves.Element);
-            Label guide = UiKit.Text(_theme, TypeScale.Small, "Tap ACTION to pass. Flick to aim a kick. Hold first for power. Drag again to bend it.", Role.Text);
+            Label guide = UiKit.Text(_theme, TypeScale.Small, "Tap ACTION to pass. Flick to aim a kick. Hold first for power. Drag again to bend it.\nDefending? Run at the ball to tackle. When FLICK SLIDE appears, flick towards the ball to slide. Keep steering through player changes.", Role.Text);
             guide.style.marginTop = Spacing.M;
             list.Add(guide);
             _back = UiKit.MakeAction(ui, _theme, ActionRole.Utility, "Back", ShowHome);

@@ -81,9 +81,10 @@ namespace Eleven.Host
         private TeamSheet Team(Color kit) =>
             _sheets[kit == HostPalette.Player ? 0 : kit == HostPalette.Opponent ? 1 : kit == HostPalette.Keeper ? 2 : 3];
 
-        public void ClubMatch(bool shown, Strip home = default, Strip away = default)
+        public void ClubMatch(bool shown, Strip home = default, Strip away = default, bool watching = false)
         {
             _clubs = shown;
+            _followPlayer = shown && !watching;
             if (shown && _ground == null) Ground();
             if (_ground != null) _ground.SetActive(shown);
             SpriteRenderer ball = _ball.GetComponent<SpriteRenderer>();

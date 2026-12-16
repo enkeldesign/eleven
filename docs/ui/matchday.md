@@ -16,9 +16,14 @@ an own goal. No rating is disclosed for a rival.
 
 ## Working defaults
 
-- Try `?home=1&clubView=10` or `?home=1&clubView=16`. Start at 13 metres
-  half-extent on the short axis for club games. Existing zoom bounds,
-  orientation and the fallback to keep play visible still apply.
+- Try `?home=1&clubView=10` or `?home=1&clubView=16`. Start at 11 metres
+  half-extent on the short axis when playing. Pan at fixed scale and keep
+  the selected player in frame. A match ball on the edge marks a ball
+  outside the view. Watched games retain the wider adaptive camera.
+- Held steering continues through player changes. Release to stop steering.
+  The departing player's action and aftertouch end on the switch. Close
+  down the ball for an automatic standing tackle. FLICK SLIDE marks the
+  window for a directional slide. Tap remains a quick pass.
 - The [SWOS manual](https://www.abandonwaredos.com/docawd.php?idg=3299&sf=sensibleworldofsoccermanual.txt&sg=Sensible+World+of+Soccer+96%2F97&st=manual)
   informed the link between squad and on-field strengths.
   [SSC ’22](https://apps.apple.com/us/app/ssc-22-super-soccer-champs/id1451802899)

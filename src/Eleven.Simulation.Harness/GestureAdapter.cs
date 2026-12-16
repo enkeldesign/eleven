@@ -186,11 +186,17 @@ namespace Eleven.Simulation.Harness
         public void Cancel()
         {
             Ignore(_stickPointer);
+            _stickPointer = NoPointer;
+            _move = Vec2.Zero;
+            ChangePlayer();
+        }
+
+        /// <summary>Steering belongs to the controller. Only the outgoing player's actions end.</summary>
+        public void ChangePlayer()
+        {
             Ignore(_shapingPointer);
             foreach (int pointer in ControlPointers()) Ignore(pointer);
-            _stickPointer = NoPointer;
             _shapingPointer = NoPointer;
-            _move = Vec2.Zero;
             _aftertouch = Vec2.Zero;
             _pending = false;
             _pendingKick = null;
